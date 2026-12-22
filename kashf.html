@@ -67,11 +67,11 @@ button{cursor:pointer;border:0;border-radius:12px;padding:14px 18px;font-size:16
 <header>
   <div class="logo">ROXY</div>
   <h1>🧾 كشف حساب فني</h1>
-  <p>الشيت بيتحلل على جهازك بس، ما بيترفعش لأي حتة</p>
+  <p>اختار ملف كشف الحساب نفسه، الأداة تقراه وتطلع نسخة نضيفة — على جهازك بس، ما بيترفعش لأي حتة</p>
 </header>
 <main>
   <section class="card no-print">
-    <h2>1) اختار الشيت من جهازك</h2>
+    <h2>1) اختار ملف كشف الحساب من جهازك</h2>
     <input type="file" id="file" accept=".xlsx,.xls,.csv">
     <div style="height:12px"></div>
     <div class="row2">
@@ -89,7 +89,7 @@ button{cursor:pointer;border:0;border-radius:12px;padding:14px 18px;font-size:16
     <div class="mapgrid" id="mapGrid"></div>
   </section>
 
-  <section class="card no-print">
+  <section class="card no-print" id="searchCard" style="display:none">
     <h2>3) اكتب كود الفني</h2>
     <div class="row2">
       <input id="techCode" inputmode="numeric" placeholder="مثال: 10005">
@@ -152,8 +152,8 @@ $('file').addEventListener('change',async e=>{
     const sel=$('sheetSel'); sel.innerHTML='';
     wb.SheetNames.forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;sel.appendChild(o)});
     sel.disabled=false;
-    loadSheet(sel.value);
-    $('fileInfo').innerHTML='اتقرأ <b class="ok">'+esc(f.name)+'</b> على جهازك بس ✓';
+    const wasStatement=loadSheet(sel.value);
+    if(!wasStatement)$('fileInfo').innerHTML='اتقرأ <b class="ok">'+esc(f.name)+'</b> على جهازك بس ✓';
   }catch(err){ $('err').textContent='معرفتش أقرأ الملف ده، اتأكد إنه Excel أو CSV'; }
 });
 $('sheetSel').addEventListener('change',e=>loadSheet(e.target.value));
@@ -161,6 +161,13 @@ $('sheetSel').addEventListener('change',e=>loadSheet(e.target.value));
 function loadSheet(name){
   const ws=wb.Sheets[name];
   rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+  const st=parseStatement(rows);
+  if(st){
+    $('mapCard').style.display='none'; $('searchCard').style.display='none';
+    $('fileInfo').innerHTML='اتقرأ كشف الحساب ✓ دي نسخة نضيفة منه زي كوبي بيست';
+    render(st); return true;
+  }
+  $('searchCard').style.display='block';
   headerRowIdx=rows.findIndex((r,i)=>i<30 && r.some(c=>norm(c).includes('كود')));
   if(headerRowIdx<0) headerRowIdx=0;
   headers=(rows[headerRowIdx]||[]).map((h,i)=>cellStr(h)||('عمود '+(i+1)));
@@ -234,6 +241,91 @@ function monthsFromCols(row){
     else out[label].remain=num(row[i]);
   });
   return found?out:null;
+}
+
+// ===== Statement-file mode: read Mohamed's كشف حساب sheet itself, copy-paste =====
+const LABEL_WORDS=['كود الفني','اسم الفني','محافظه','منطقه','مركز','رقم موبايل','الرقم القومي','شهر','معاينات','اسهم','مصروف','متبقي','ملخص','اجمالي المتبقي','تجميع عروض','مكافئه تجميع','مكافاه تجميع','رصيد افتتاحي','بعد ال30الف','هديه روكساوي','الاجمالي','الهدايا','وثيقه تامين','توقيع الفني'];
+const isLabel=v=>{const n=norm(v).replace(/\//g,'').trim(); return n!=='' && LABEL_WORDS.some(w=>n===norm(w)||n.startsWith(norm(w)));};
+function findCells(grid,keys){
+  const out=[];
+  grid.forEach((row,r)=>row.forEach((v,c)=>{
+    const n=norm(v).replace(/\//g,'').replace(/\s+/g,' ').trim();
+    if(n && keys.some(k=>n===norm(k)||n.startsWith(norm(k)))) out.push({r,c,v});
+  }));
+  return out;
+}
+function adjacent(grid,pos,preferNum){
+  if(!pos) return '';
+  const dirs=[[0,-1],[0,-2],[0,1],[1,0],[0,-3],[0,2],[1,-1],[1,1]];
+  let fallback='';
+  for(const [dr,dc] of dirs){
+    const v=(grid[pos.r+dr]||[])[pos.c+dc];
+    if(v==null||cellStr(v)===''||isLabel(v)) continue;
+    if(preferNum && isNaN(parseFloat(String(v).replace(/,/g,'')))){ if(!fallback)fallback=v; continue; }
+    return v;
+  }
+  return fallback;
+}
+const labelVal=(grid,keys,preferNum)=>adjacent(grid,findCells(grid,keys)[0],preferNum);
+function parseStatement(grid){
+  // score: identity labels + month header
+  const codePos=findCells(grid,['كود الفني'])[0];
+  const namePos=findCells(grid,['اسم الفني'])[0];
+  let headRow=-1, col={};
+  grid.forEach((row,r)=>{
+    const ns=row.map(v=>norm(v));
+    if(ns.some(n=>n==='شهر') && ns.some(n=>n.includes('معاينات'))){
+      headRow=r;
+      ns.forEach((n,c)=>{
+        if(n==='شهر')col.month=c;
+        else if(n.includes('معاينات'))col.visits=c;
+        else if(n.includes('اسهم'))col.shares=c;
+        else if(n.includes('مصروف'))col.spent=c;
+        else if(n.includes('متبقي'))col.remain=c;
+      });
+    }
+  });
+  if(!codePos && headRow<0) return null;
+  if(headRow<0 && !namePos) return null;
+  const months={};
+  if(headRow>=0){
+    for(let r=headRow+1;r<Math.min(grid.length,headRow+20);r++){
+      const row=grid[r]||[];
+      const m=norm(row[col.month]);
+      if(m.includes('الاجمالي')) break;
+      const mi=MONTHS.findIndex(x=>norm(x)===m);
+      if(mi<0) continue;
+      const label=MONTH_LABEL[[0,1,2,3,3,4,5,6,7,7,8,9,9,10,11][mi]];
+      months[label]={visits:num(row[col.visits]),shares:num(row[col.shares]),spent:num(row[col.spent]),remain:num(row[col.remain])};
+    }
+  }
+  if(!Object.keys(months).length && !codePos) return null;
+  const totRemain=MONTH_LABEL.reduce((a,m)=>a+((months[m]||{}).remain||0),0);
+  const sVal=(keys,fb)=>{const v=labelVal(grid,keys,true); return v===''?fb:num(v);};
+  const summary={
+    remain:sVal(['اجمالي المتبقي'],totRemain),
+    offers:sVal(['تجميع عروض'],0),
+    bonus:sVal(['مكافئه تجميع','مكافاه تجميع','مكافئة تجميع'],0),
+    open:sVal(['رصيد افتتاحي'],0),
+    after:sVal(['بعد ال30الف','بعد ال 30 الف'],0),
+    roxy:sVal(['هديه روكساوي','هدية روكساوي'],0),
+    total:0
+  };
+  // الاجمالي: the one in summary area (not month-table total row): pick label whose adjacent value and row near summary labels
+  const totCells=findCells(grid,['الاجمالي']).filter(p=>!(headRow>=0&&p.c===col.month));
+  summary.total=totCells.length?num(adjacent(grid,totCells[totCells.length-1],true))
+    :Math.round(summary.remain+summary.offers+summary.bonus+summary.open+summary.after+summary.roxy);
+  return {
+    code:cellStr(adjacent(grid,codePos,true)),
+    name:cellStr(adjacent(grid,namePos,false)),
+    gov:cellStr(labelVal(grid,['محافظه','محافظة'],false)),
+    centre:cellStr(labelVal(grid,['منطقه - مركز','منطقة - مركز','منطقه','مركز'],false)),
+    mobile:cellStr(labelVal(grid,['رقم موبايل','موبايل'],true)),
+    national:cellStr(labelVal(grid,['الرقم القومي','الرقم القومى'],true)),
+    months,summary,
+    gifts:sVal(['الهدايا'],0),
+    insurance:sVal(['وثيقه تامين','وثيقة تأمين'],0)
+  };
 }
 
 function render(d){
