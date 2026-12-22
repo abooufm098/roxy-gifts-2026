@@ -165,9 +165,9 @@ const cfg=window.ROXY_CONFIG||{};
 let session=null,tech=null,gift=null,techLocked=false;
 try{session=JSON.parse(localStorage.getItem('roxy_session')||'null')}catch(e){}
 async function rpc(fn,args){
-  const r=await fetch(cfg.SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',
-    headers:{'apikey':cfg.SUPABASE_ANON_KEY,'Authorization':'Bearer '+cfg.SUPABASE_ANON_KEY,'Content-Type':'application/json'},
-    body:JSON.stringify(args)});
+  const r=await fetch(cfg.API_BASE,{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:fn,args})});
   if(!r.ok)throw new Error('مشكلة اتصال، حاول تاني');
   return r.json();
 }
