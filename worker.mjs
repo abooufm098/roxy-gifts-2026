@@ -79,6 +79,14 @@ export async function verifyPassword(password, stored) {
 }
 
 const SESSION_ERR = { ok: false, error: "الجلسة انتهت، سجل دخول تاني" };
+// Tier rule by إجمالي أسهم الهدايا (Mohamed, 2026-12-23):
+// 2000-11999: full gift OR full coupons. 12000-187000: 50% gift + 50% coupons.
+export function tierOf(shares) {
+  const n = Number(shares) || 0;
+  if (n >= 2000 && n <= 11999) return 1;
+  if (n >= 12000 && n <= 187000) return 2;
+  return 0;
+}
 async function sessionSupervisor(db, token) {
   if (!token) return null;
   const { rows } = await db.execute(
@@ -137,13 +145,13 @@ export async function handle(action, args = {}, db) {
       const tech = rows[0];
       if (!tech) return { ok: false, error: "كود الفني مش موجود" };
       const op = (await db.execute(
-        "select gift_code, op_number from operations where tech_code = ?", [tech.code])).rows[0];
+        "select gift_code, choice_type, coupons_count, op_number from operations where tech_code = ?", [tech.code])).rows[0];
       return { ok: true, tech, locked: !!op, lock: op || null };
     }
     case "lookup_gift": {
       if (!(await sessionSupervisor(db, args.p_token))) return SESSION_ERR;
       const { rows } = await db.execute(
-        "select code, name, value, details from gifts where code = ?",
+        "select code, name, value, coupon_price, details from gifts where code = ?",
         [String(args.p_code || "").trim()]);
       if (!rows[0]) return { ok: false, error: "كود الهدية مش موجود" };
       return { ok: true, gift: rows[0] };
@@ -153,45 +161,76 @@ export async function handle(action, args = {}, db) {
       if (!sup) return SESSION_ERR;
       const techCode = String(args.p_tech_code || "").trim();
       const giftCode = String(args.p_gift_code || "").trim();
+      const choice = String(args.p_choice || "gift").trim(); // gift | coupons | half
       const tech = (await db.execute(
-        "select code, governorate, balance from technicians where code = ?", [techCode])).rows[0];
+        "select code, governorate, balance, gift_shares, gift_coupons from technicians where code = ?",
+        [techCode])).rows[0];
       if (!tech) return { ok: false, error: "كود الفني مش موجود" };
-      const gift = (await db.execute(
-        "select code, value from gifts where code = ?", [giftCode])).rows[0];
-      if (!gift) return { ok: false, error: "كود الهدية مش موجود" };
-      if (Number(gift.value) > Number(tech.balance))
-        return { ok: false, error: "قيمة الهدية أكبر من رصيد الفني" };
+      const existing = (await db.execute(
+        "select gift_code, choice_type, coupons_count, op_number from operations where tech_code = ?",
+        [techCode])).rows[0];
+      if (existing) return { ok: false, locked: true, error: "الفني ده اختار هديته خلاص",
+        gift_code: existing.gift_code, choice_type: existing.choice_type,
+        coupons_count: existing.coupons_count, op_number: existing.op_number };
+      const tier = tierOf(tech.gift_shares);
+      if (!tier) return { ok: false, error: "أسهم الهدايا خارج الشرائح، كلم محمد" };
+      const totalCoupons = Number(tech.gift_coupons) || 0;
+      let couponsCount = 0, gift = null, maxGiftPrice = 0;
+      if (tier === 1 && choice === "coupons") {
+        couponsCount = totalCoupons;
+      } else if (tier === 1 && choice === "gift") {
+        maxGiftPrice = totalCoupons;
+      } else if (tier === 2 && choice === "half") {
+        maxGiftPrice = Math.floor(totalCoupons / 2);
+        couponsCount = Math.ceil(totalCoupons / 2);
+      } else {
+        return { ok: false, error: "الاختيار ده مش متاح لشريحة الفني" };
+      }
+      if (choice !== "coupons") {
+        gift = (await db.execute(
+          "select code, value, coupon_price from gifts where code = ?", [giftCode])).rows[0];
+        if (!gift) return { ok: false, error: "كود الهدية مش موجود" };
+        if (!Number(gift.coupon_price))
+          return { ok: false, error: "الهدية دي مش متسعرة بالكوبونات، كلم محمد" };
+        if (Number(gift.coupon_price) > maxGiftPrice)
+          return { ok: false, error: "سعر الهدية بالكوبونات أكبر من المسموح للفني" };
+      }
       let ins;
       try {
-        // Conditional insert re-checks balance atomically; UNIQUE(tech_code)
+        // Conditional insert re-checks tier caps atomically; UNIQUE(tech_code)
         // is the permanent lock and rejects concurrent duplicates.
         ins = await db.execute(
-          `insert into operations (supervisor_id, supervisor_name, tech_code, governorate, gift_code)
-           select ?, ?, t.code, t.governorate, g.code
-           from technicians t, gifts g
-           where t.code = ? and g.code = ? and g.value <= t.balance`,
-          [sup.id, sup.name, techCode, giftCode]);
+          `insert into operations (supervisor_id, supervisor_name, tech_code, governorate, gift_code, choice_type, coupons_count)
+           select ?, ?, t.code, t.governorate, ?, ?, ?
+           from technicians t
+           where t.code = ? and t.gift_shares = ? and t.gift_coupons = ?`,
+          [sup.id, sup.name, gift ? gift.code : null, choice, couponsCount,
+           techCode, Number(tech.gift_shares), totalCoupons]);
       } catch (e) {
         if (/unique/i.test(e.message)) {
           const op = (await db.execute(
-            "select gift_code, op_number from operations where tech_code = ?", [techCode])).rows[0];
+            "select gift_code, choice_type, coupons_count, op_number from operations where tech_code = ?",
+            [techCode])).rows[0];
           return { ok: false, locked: true, error: "الفني ده اختار هديته خلاص",
-                   gift_code: op?.gift_code, op_number: op?.op_number };
+                   gift_code: op?.gift_code, choice_type: op?.choice_type,
+                   coupons_count: op?.coupons_count, op_number: op?.op_number };
         }
         throw e;
       }
-      if (!ins.affected) return { ok: false, error: "قيمة الهدية أكبر من رصيد الفني" };
+      if (!ins.affected) return { ok: false, error: "بيانات الفني اتغيرت، حاول تاني" };
       const opNumber = "ROXY-" + String(ins.lastId).padStart(4, "0");
       await db.execute("update operations set op_number = ? where id = ?", [opNumber, ins.lastId]);
       return { ok: true, op_number: opNumber, supervisor: sup.name,
-               tech_code: tech.code, governorate: tech.governorate, gift_code: gift.code };
+               tech_code: tech.code, governorate: tech.governorate,
+               gift_code: gift ? gift.code : null, choice_type: choice,
+               coupons_count: couponsCount };
     }
     case "list_operations": {
       if (!(await sessionSupervisor(db, args.p_token))) return SESSION_ERR;
       const { rows } = await db.execute(
         `select o.op_number, o.supervisor_name as supervisor, o.tech_code,
                 coalesce(t.name,'') as tech_name, o.governorate,
-                coalesce(t.centre,'') as centre, o.gift_code, o.created_at
+                coalesce(t.centre,'') as centre, o.gift_code, o.choice_type, o.coupons_count, o.created_at
          from operations o left join technicians t on t.code = o.tech_code
          order by o.id`);
       return { ok: true, operations: rows };

@@ -40,6 +40,10 @@ button{cursor:pointer;border:0;border-radius:12px;padding:14px 18px;font-size:16
 .balance-sub .cell{background:var(--card2);border:1px solid var(--gold);border-radius:14px;text-align:center;padding:14px 8px}
 .balance-sub .num{font-size:30px;font-weight:800;color:var(--gold2)}
 .balance-sub span{color:var(--muted);font-size:13px}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.choice button{background:var(--card2);color:var(--muted);border:1px solid #3a3e45;padding:16px 8px;font-size:15px}
+.choice button.sel{border-color:var(--gold);color:var(--gold2);background:#2d2a24}
+.choice-info{border:1px solid var(--gold);border-radius:12px;padding:12px;text-align:center;color:var(--gold2);font-weight:700;margin-bottom:6px}
 .locked{border:1px solid var(--err);color:var(--err);border-radius:12px;padding:12px;margin-top:12px;text-align:center;font-weight:700}
 .summary{margin-top:14px}
 .summary .row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #34383e;font-size:15px}
@@ -117,7 +121,8 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
       </div>
       <div class="card">
         <h2>🎁 اختيار الهدية</h2>
-        <label>كود الهدية</label>
+        <div id="choiceBox"></div>
+        <label id="giftCodeLabel">كود الهدية</label>
         <input id="giftCode" inputmode="numeric" placeholder="مثال: 3">
         <div id="giftBox"></div>
         <div class="err" id="giftErr"></div>
@@ -129,7 +134,7 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
       <div class="row"><span>مين بعت</span><b id="sumSup">—</b></div>
       <div class="row"><span>كود الفني</span><b id="sumTech">—</b></div>
       <div class="row"><span>المحافظة</span><b id="sumGov">—</b></div>
-      <div class="row"><span>كود الهدية</span><b id="sumGift">—</b></div>
+      <div class="row"><span>الاختيار</span><b id="sumGift">—</b></div>
       <div class="actions">
         <button class="btn-gold" id="sendBtn" disabled>تأكيد وإرسال الهدية</button>
         <button class="btn-ghost" id="resetBtn">إعادة الإدخال</button>
@@ -166,7 +171,7 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
 <script>
 const $=id=>document.getElementById(id);
 const cfg=window.ROXY_CONFIG||{};
-let session=null,tech=null,gift=null,techLocked=false;
+let session=null,tech=null,gift=null,techLocked=false,choice=null;
 try{session=JSON.parse(localStorage.getItem('roxy_session')||'null')}catch(e){}
 async function rpc(fn,args){
   const r=await fetch(cfg.API_BASE,{method:'POST',
@@ -206,19 +211,52 @@ $('regBtn').onclick=async()=>{
   $('regBtn').disabled=false;$('regBtn').textContent='إنشاء الحساب والدخول';
 };
 $('logoutBtn').onclick=()=>{session=null;try{localStorage.removeItem('roxy_session')}catch(e){}location.reload()};
+function tierOf(shares){const n=Number(shares)||0;if(n>=2000&&n<=11999)return 1;if(n>=12000&&n<=187000)return 2;return 0}
+function maxGiftPrice(){if(!tech)return 0;const c=Number(tech.gift_coupons)||0;return tierOf(tech.gift_shares)===2?Math.floor(c/2):c}
+function couponsForChoice(){if(!tech||!choice)return 0;const c=Number(tech.gift_coupons)||0;return choice==='coupons'?c:choice==='half'?Math.ceil(c/2):0}
+function choiceText(){
+  if(!tech||!choice)return '—';
+  if(choice==='coupons')return 'كوبونات كاملة: '+fmt(couponsForChoice());
+  if(choice==='half')return (gift?'هدية '+gift.code:'هدية')+' + كوبونات: '+fmt(couponsForChoice());
+  return gift?'هدية كاملة: '+gift.code:'هدية كاملة';
+}
+function validChoice(){
+  if(!tech||techLocked||!choice)return false;
+  if(choice==='coupons')return true;
+  return !!gift&&Number(gift.coupon_price)>0&&Number(gift.coupon_price)<=maxGiftPrice();
+}
+function renderChoice(){
+  const box=$('choiceBox');box.innerHTML='';
+  $('giftCode').disabled=false;$('giftCodeLabel').style.display='block';$('giftCode').style.display='block';
+  if(!tech||techLocked)return;
+  const tier=tierOf(tech.gift_shares),c=Number(tech.gift_coupons)||0;
+  if(!tier){box.innerHTML='<div class="locked">أسهم الهدايا خارج الشرائح، كلم محمد</div>';$('giftCode').disabled=true;return}
+  if(tier===2){
+    choice='half';
+    box.innerHTML='<div class="choice-info">50% هدية (لحد '+fmt(Math.floor(c/2))+' كوبون) + 50% كوبونات ('+fmt(Math.ceil(c/2))+')</div>';
+    return;
+  }
+  if(!choice||choice==='half')choice='gift';
+  box.innerHTML='<div class="choice">'+
+    '<button type="button" id="chGift" class="'+(choice==='gift'?'sel':'')+'">🎁 هدية كاملة</button>'+
+    '<button type="button" id="chCoupons" class="'+(choice==='coupons'?'sel':'')+'">🎟️ كوبونات كاملة ('+fmt(c)+')</button></div>';
+  $('chGift').onclick=()=>{choice='gift';renderChoice();refresh()};
+  $('chCoupons').onclick=()=>{choice='coupons';renderChoice();refresh()};
+  if(choice==='coupons'){$('giftCodeLabel').style.display='none';$('giftCode').style.display='none';$('giftBox').innerHTML=''}
+}
 function refresh(){
   $('sumTech').textContent=tech?tech.code:'—';
   $('sumGov').textContent=tech?tech.governorate:'—';
-  $('sumGift').textContent=gift?gift.code:'—';
+  $('sumGift').textContent=choiceText();
   $('st2').className='step'+(tech&&!techLocked?' done':'');
   $('st2').textContent=(tech&&!techLocked?'✓ ':'')+'بيانات الفني';
-  $('st3').className='step'+(gift?' done':'');
-  $('st3').textContent=(gift?'✓ ':'')+'اختيار الهدية';
-  $('sendBtn').disabled=!(tech&&gift&&!techLocked&&Number(gift.value)<=Number(tech.balance));
+  $('st3').className='step'+(validChoice()?' done':'');
+  $('st3').textContent=(validChoice()?'✓ ':'')+'اختيار الهدية';
+  $('sendBtn').disabled=!validChoice();
 }
 let tTimer;
 $('techCode').addEventListener('input',()=>{
-  clearTimeout(tTimer);tech=null;techLocked=false;$('techBox').innerHTML='';$('techErr').textContent='';refresh();
+  clearTimeout(tTimer);tech=null;techLocked=false;choice=null;$('choiceBox').innerHTML='';$('techBox').innerHTML='';$('techErr').textContent='';refresh();
   const code=$('techCode').value.trim();if(!code)return;
   tTimer=setTimeout(async()=>{
     try{
@@ -232,8 +270,11 @@ $('techCode').addEventListener('input',()=>{
         '<div class="balance-sub">'+
         '<div class="cell"><span>إجمالي أسهم الهدايا</span><div class="num">'+fmt(tech.gift_shares||0)+'</div></div>'+
         '<div class="cell"><span>عدد كوبونات الهدايا</span><div class="num">'+fmt(tech.gift_coupons||0)+'</div></div></div>'+
-        (techLocked?'<div class="locked">الفني ده اختار هديته خلاص<br>كود الهدية: '+r.lock.gift_code+' — عملية '+r.lock.op_number+'</div>':'');
-      refresh();
+        (techLocked?'<div class="locked">الفني ده اختار هديته خلاص<br>'+
+          (r.lock.choice_type==='coupons'?'كوبونات كاملة: '+fmt(r.lock.coupons_count):
+           r.lock.choice_type==='half'?'هدية '+r.lock.gift_code+' + كوبونات: '+fmt(r.lock.coupons_count):
+           'كود الهدية: '+r.lock.gift_code)+' — عملية '+r.lock.op_number+'</div>':'');
+      renderChoice();refresh();
     }catch(e){$('techErr').textContent=e.message}
   },450);
 });
@@ -247,15 +288,15 @@ $('giftCode').addEventListener('input',()=>{
       if(!r.ok){$('giftErr').textContent=r.error;return}
       gift=r.gift;
       $('giftBox').innerHTML='<div class="kv"><div><b>اسم الهدية</b>'+gift.name+'</div>'+
-        '<div><b>قيمة الهدية</b>'+fmt(gift.value)+'</div></div>'+
+        '<div><b>سعرها بالكوبونات</b>'+fmt(gift.coupon_price||0)+'</div></div>'+
         (gift.details?'<p style="color:var(--muted);font-size:13px;margin-top:8px">'+gift.details+'</p>':'')+
-        (tech&&Number(gift.value)>Number(tech.balance)?'<div class="locked">قيمة الهدية أكبر من رصيد الفني</div>':'');
+        (tech&&Number(gift.coupon_price)>maxGiftPrice()?'<div class="locked">سعر الهدية بالكوبونات أكبر من المسموح للفني ('+fmt(maxGiftPrice())+')</div>':'');
       refresh();
     }catch(e){$('giftErr').textContent=e.message}
   },450);
 });
 function resetEntry(){
-  tech=null;gift=null;techLocked=false;
+  tech=null;gift=null;techLocked=false;choice=null;$('choiceBox').innerHTML='';
   $('techCode').value='';$('giftCode').value='';
   $('techBox').innerHTML='';$('giftBox').innerHTML='';
   $('techErr').textContent='';$('giftErr').textContent='';$('sendErr').textContent='';
@@ -265,7 +306,7 @@ function resetEntry(){
 $('resetBtn').onclick=resetEntry;
 $('againBtn').onclick=resetEntry;
 $('sendBtn').onclick=()=>{
-  $('confirmText').innerHTML='مين بعت: <b>'+session.name+'</b><br>كود الفني: <b>'+tech.code+'</b><br>المحافظة: <b>'+tech.governorate+'</b><br>كود الهدية: <b>'+gift.code+'</b>';
+  $('confirmText').innerHTML='مين بعت: <b>'+session.name+'</b><br>كود الفني: <b>'+tech.code+'</b><br>المحافظة: <b>'+tech.governorate+'</b><br>الاختيار: <b>'+choiceText()+'</b>';
   $('confirmDlg').showModal();
 };
 $('confirmNo').onclick=()=>$('confirmDlg').close();
@@ -273,7 +314,7 @@ $('confirmYes').onclick=async()=>{
   $('confirmDlg').close();$('sendBtn').disabled=true;
   $('sendBtn').innerHTML='<span class="spin"></span> بيبعت…';$('sendErr').textContent='';
   try{
-    const r=await rpc('submit_gift',{p_token:session.token,p_tech_code:tech.code,p_gift_code:gift.code});
+    const r=await rpc('submit_gift',{p_token:session.token,p_tech_code:tech.code,p_gift_code:gift?gift.code:'',p_choice:choice});
     if(!r.ok){$('sendErr').textContent=r.error;if(r.locked){techLocked=true;refresh()}}
     else{$('opNum').textContent=r.op_number;$('summaryCard').style.display='none';$('success').style.display='block'}
   }catch(e){$('sendErr').textContent=e.message}
