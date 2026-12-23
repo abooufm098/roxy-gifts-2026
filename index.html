@@ -212,7 +212,7 @@ $('regBtn').onclick=async()=>{
 };
 $('logoutBtn').onclick=()=>{session=null;try{localStorage.removeItem('roxy_session')}catch(e){}location.reload()};
 function tierOf(shares){const n=Number(shares)||0;if(n>=2000&&n<=11999)return 1;if(n>=12000&&n<=187000)return 2;return 0}
-function maxGiftPrice(){if(!tech)return 0;const c=Number(tech.gift_coupons)||0;return tierOf(tech.gift_shares)===2?Math.floor(c/2):c}
+function maxGiftPrice(){if(!tech)return 0;const c=Number(tech.gift_coupons)||0;return choice==='half'?Math.floor(c/2):c}
 function couponsForChoice(){if(!tech||!choice)return 0;const c=Number(tech.gift_coupons)||0;return choice==='coupons'?c:choice==='half'?Math.ceil(c/2):0}
 function choiceText(){
   if(!tech||!choice)return '—';
@@ -232,8 +232,13 @@ function renderChoice(){
   const tier=tierOf(tech.gift_shares),c=Number(tech.gift_coupons)||0;
   if(!tier){box.innerHTML='<div class="locked">أسهم الهدايا خارج الشرائح، كلم محمد</div>';$('giftCode').disabled=true;return}
   if(tier===2){
-    choice='half';
-    box.innerHTML='<div class="choice-info">50% هدية (لحد '+fmt(Math.floor(c/2))+' كوبون) + 50% كوبونات ('+fmt(Math.ceil(c/2))+')</div>';
+    if(choice!=='gift'&&choice!=='half')choice='half';
+    box.innerHTML='<div class="choice">'+
+      '<button type="button" id="chGift" class="'+(choice==='gift'?'sel':'')+'">🎁 هدية كاملة</button>'+
+      '<button type="button" id="chHalf" class="'+(choice==='half'?'sel':'')+'">🎁🎟️ 50% هدية + 50% كوبونات</button></div>'+
+      (choice==='half'?'<div class="choice-info">هدية لحد '+fmt(Math.floor(c/2))+' كوبون + '+fmt(Math.ceil(c/2))+' كوبون</div>':'');
+    $('chGift').onclick=()=>{choice='gift';renderChoice();refresh()};
+    $('chHalf').onclick=()=>{choice='half';renderChoice();refresh()};
     return;
   }
   if(!choice||choice==='half')choice='gift';

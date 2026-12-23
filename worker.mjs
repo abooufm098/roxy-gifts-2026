@@ -80,7 +80,7 @@ export async function verifyPassword(password, stored) {
 
 const SESSION_ERR = { ok: false, error: "الجلسة انتهت، سجل دخول تاني" };
 // Tier rule by إجمالي أسهم الهدايا (Mohamed, 2026-12-23):
-// 2000-11999: full gift OR full coupons. 12000-187000: 50% gift + 50% coupons.
+// 2000-11999: full gift OR full coupons. 12000-187000: full gift OR 50% gift + 50% coupons.
 export function tierOf(shares) {
   const n = Number(shares) || 0;
   if (n >= 2000 && n <= 11999) return 1;
@@ -178,7 +178,7 @@ export async function handle(action, args = {}, db) {
       let couponsCount = 0, gift = null, maxGiftPrice = 0;
       if (tier === 1 && choice === "coupons") {
         couponsCount = totalCoupons;
-      } else if (tier === 1 && choice === "gift") {
+      } else if (choice === "gift") {
         maxGiftPrice = totalCoupons;
       } else if (tier === 2 && choice === "half") {
         maxGiftPrice = Math.floor(totalCoupons / 2);
