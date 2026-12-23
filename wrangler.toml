@@ -1,4 +1,7 @@
 name = "roxy-gifts-api"
 main = "worker.mjs"
 compatibility_date = "2026-12-01"
+
+
 workers_dev = true
+# Cloudflare Workers Builds deployment
