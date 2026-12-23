@@ -227,12 +227,13 @@ function validChoice(){
 }
 function renderChoice(){
   const box=$('choiceBox');box.innerHTML='';
-  $('giftCode').disabled=false;$('giftCodeLabel').style.display='block';$('giftCode').style.display='block';
+  $('giftCode').disabled=!choice||choice==='coupons';
+  $('giftCode').placeholder=choice?'مثال: 3':'اختار الأول';$('giftCodeLabel').style.display='block';$('giftCode').style.display='block';
   if(!tech||techLocked)return;
   const tier=tierOf(tech.gift_shares),c=Number(tech.gift_coupons)||0;
   if(!tier){box.innerHTML='<div class="locked">'+(Number(tech.gift_shares)<2000?'أسهم الهدايا أقل من 2000، مفيش كوبونات':'أسهم الهدايا خارج الشرائح، كلم محمد')+'</div>';$('giftCode').disabled=true;return}
   if(tier===2){
-    if(choice!=='gift'&&choice!=='half')choice='half';
+    if(choice!=='gift'&&choice!=='half')choice=null;
     box.innerHTML='<div class="choice">'+
       '<button type="button" id="chGift" class="'+(choice==='gift'?'sel':'')+'">🎁 هدية كاملة</button>'+
       '<button type="button" id="chHalf" class="'+(choice==='half'?'sel':'')+'">🎁🎟️ 50% هدية + 50% كوبونات</button></div>'+
@@ -241,7 +242,7 @@ function renderChoice(){
     $('chHalf').onclick=()=>{choice='half';renderChoice();refresh()};
     return;
   }
-  if(!choice||choice==='half')choice='gift';
+  if(choice==='half')choice=null;
   box.innerHTML='<div class="choice">'+
     '<button type="button" id="chGift" class="'+(choice==='gift'?'sel':'')+'">🎁 هدية كاملة</button>'+
     '<button type="button" id="chCoupons" class="'+(choice==='coupons'?'sel':'')+'">🎟️ كوبونات كاملة ('+fmt(c)+')</button></div>';
