@@ -230,7 +230,7 @@ function renderChoice(){
   $('giftCode').disabled=false;$('giftCodeLabel').style.display='block';$('giftCode').style.display='block';
   if(!tech||techLocked)return;
   const tier=tierOf(tech.gift_shares),c=Number(tech.gift_coupons)||0;
-  if(!tier){box.innerHTML='<div class="locked">أسهم الهدايا خارج الشرائح، كلم محمد</div>';$('giftCode').disabled=true;return}
+  if(!tier){box.innerHTML='<div class="locked">'+(Number(tech.gift_shares)<2000?'أسهم الهدايا أقل من 2000، مفيش كوبونات':'أسهم الهدايا خارج الشرائح، كلم محمد')+'</div>';$('giftCode').disabled=true;return}
   if(tier===2){
     if(choice!=='gift'&&choice!=='half')choice='half';
     box.innerHTML='<div class="choice">'+

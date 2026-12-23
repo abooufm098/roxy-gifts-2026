@@ -173,7 +173,7 @@ export async function handle(action, args = {}, db) {
         gift_code: existing.gift_code, choice_type: existing.choice_type,
         coupons_count: existing.coupons_count, op_number: existing.op_number };
       const tier = tierOf(tech.gift_shares);
-      if (!tier) return { ok: false, error: "أسهم الهدايا خارج الشرائح، كلم محمد" };
+      if (!tier) return { ok: false, error: Number(tech.gift_shares) < 2000 ? "أسهم الهدايا أقل من 2000، مفيش كوبونات" : "أسهم الهدايا خارج الشرائح، كلم محمد" };
       const totalCoupons = Number(tech.gift_coupons) || 0;
       let couponsCount = 0, gift = null, maxGiftPrice = 0;
       if (tier === 1 && choice === "coupons") {
