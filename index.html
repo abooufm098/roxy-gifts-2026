@@ -36,6 +36,10 @@ button{cursor:pointer;border:0;border-radius:12px;padding:14px 18px;font-size:16
 .balance{background:var(--card2);border:1px solid var(--gold);border-radius:14px;text-align:center;padding:12px;margin-top:12px}
 .balance .num{font-size:32px;font-weight:800;color:var(--gold2)}
 .balance span{color:var(--muted);font-size:12px}
+.balance-sub{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.balance-sub .cell{background:var(--card2);border:1px solid var(--gold);border-radius:14px;text-align:center;padding:14px 8px}
+.balance-sub .num{font-size:30px;font-weight:800;color:var(--gold2)}
+.balance-sub span{color:var(--muted);font-size:13px}
 .locked{border:1px solid var(--err);color:var(--err);border-radius:12px;padding:12px;margin-top:12px;text-align:center;font-weight:700}
 .summary{margin-top:14px}
 .summary .row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #34383e;font-size:15px}
@@ -225,6 +229,9 @@ $('techCode').addEventListener('input',()=>{
         '<div class="kv"><div><b>اسم الفني</b>'+tech.name+'</div><div><b>رقم الموبايل</b><span dir="ltr">'+tech.mobile+'</span></div>'+
         '<div><b>المحافظة</b>'+tech.governorate+'</div><div><b>المركز</b>'+tech.centre+'</div></div>'+
         '<div class="balance"><span>إجمالي الرصيد</span><div class="num">'+fmt(tech.balance)+'</div></div>'+
+        '<div class="balance-sub">'+
+        '<div class="cell"><span>إجمالي أسهم الهدايا</span><div class="num">'+fmt(tech.gift_shares||0)+'</div></div>'+
+        '<div class="cell"><span>عدد كوبونات الهدايا</span><div class="num">'+fmt(tech.gift_coupons||0)+'</div></div></div>'+
         (techLocked?'<div class="locked">الفني ده اختار هديته خلاص<br>كود الهدية: '+r.lock.gift_code+' — عملية '+r.lock.op_number+'</div>':'');
       refresh();
     }catch(e){$('techErr').textContent=e.message}

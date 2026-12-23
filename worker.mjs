@@ -132,7 +132,7 @@ export async function handle(action, args = {}, db) {
     case "lookup_tech": {
       if (!(await sessionSupervisor(db, args.p_token))) return SESSION_ERR;
       const { rows } = await db.execute(
-        "select code, name, mobile, governorate, centre, balance from technicians where code = ?",
+        "select code, name, mobile, governorate, centre, balance, gift_shares, gift_coupons from technicians where code = ?",
         [String(args.p_code || "").trim()]);
       const tech = rows[0];
       if (!tech) return { ok: false, error: "كود الفني مش موجود" };
