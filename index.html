@@ -110,6 +110,7 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
         <div style="font-size:20px;font-weight:800" id="supName"></div>
         <div style="color:var(--muted);font-size:13px" id="supUser" dir="ltr"></div>
         <div style="height:14px"></div>
+        <button class="btn-gold" id="adminBtn" style="display:none;margin-bottom:10px">👑 لوحة الأدمن</button>
         <button class="btn-ghost" id="logoutBtn">تسجيل خروج</button>
       </div>
       <div class="card">
@@ -149,6 +150,13 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
       <div style="height:14px"></div>
       <button class="btn-gold" id="againBtn">هدية جديدة</button>
     </div>
+    <div class="card" id="adminCard" style="display:none">
+      <h2>👑 لوحة الأدمن</h2>
+      <div id="adminStats"></div>
+      <div style="height:10px"></div>
+      <div id="adminUsers"></div>
+      <div class="err" id="adminErr"></div>
+    </div>
   </section>
 </main>
 
@@ -187,7 +195,7 @@ const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
 function showDash(){
   $('login').style.display='none';$('dash').style.display='block';
   $('supName').textContent=session.name;$('supUser').textContent='@'+session.username;
-  $('sumSup').textContent=session.name;
+  $('sumSup').textContent=session.name;$('adminBtn').style.display=(session.is_admin||session.username==='mohamed')?'block':'none';
 }
 if(session&&session.token)showDash();
 $('loginBtn').onclick=async()=>{
@@ -329,6 +337,17 @@ $('confirmYes').onclick=async()=>{
   }catch(e){$('sendErr').textContent=e.message}
   $('sendBtn').textContent='تأكيد وإرسال الهدية';refresh();
 };
+
+async function loadAdmin(){
+  $('adminErr').textContent='';
+  try{
+    const r=await rpc('admin_users',{p_token:session.token});
+    if(!r.ok){$('adminErr').textContent=r.error;return}
+    $('adminStats').innerHTML=r.stats.map(s=>'<div class="row"><span>'+s.region+'</span><b>اختار '+s.done+' من '+s.techs+' فني</b></div>').join('');
+    $('adminUsers').innerHTML='<div class="row"><span><b>المستخدم</b></span><b>عملياته</b></div>'+r.users.map(u=>'<div class="row"><span>'+u.name+' <span dir="ltr" style="color:var(--muted)">@'+u.username+'</span><br><small style="color:var(--muted)">سجل: '+(u.created_at||'').slice(0,10)+(u.last_op?' • آخر عملية: '+u.last_op.slice(0,16).replace('T',' '):'')+'</small></span><b>'+u.ops_count+'</b></div>').join('');
+  }catch(e){$('adminErr').textContent=e.message}
+}
+$('adminBtn').onclick=()=>{const c=$('adminCard');const show=c.style.display==='none';c.style.display=show?'block':'none';if(show)loadAdmin()};
 refresh();
 </script>
 </body>

@@ -120,7 +120,7 @@ export async function handle(action, args = {}, db) {
       const sup = rows[0];
       if (!sup || !(await verifyPassword(String(args.p_password || ""), sup.password_hash)))
         return { ok: false, error: "اليوزر أو الباسورد غلط" };
-      return { ok: true, token: await newSession(db, sup.id), name: sup.name, username: sup.username };
+      return { ok: true, token: await newSession(db, sup.id), name: sup.name, username: sup.username, is_admin: sup.username === "mohamed" };
     }
     case "register_supervisor": {
       const name = String(args.p_name || "").trim();
@@ -141,7 +141,7 @@ export async function handle(action, args = {}, db) {
         if (/unique/i.test(e.message)) return { ok: false, error: "اليوزر ده مستخدم، اختار غيره" };
         throw e;
       }
-      return { ok: true, token: await newSession(db, ins.lastId), name, username };
+      return { ok: true, token: await newSession(db, ins.lastId), name, username, is_admin: username === "mohamed" };
     }
     case "lookup_tech": {
       if (!(await sessionSupervisor(db, args.p_token))) return SESSION_ERR;
@@ -240,6 +240,22 @@ export async function handle(action, args = {}, db) {
          from operations o left join technicians t on t.code = o.tech_code
          order by o.id`);
       return { ok: true, operations: rows };
+    }
+    case "admin_users": {
+      const sup = await sessionSupervisor(db, args.p_token);
+      if (!sup) return SESSION_ERR;
+      if (sup.username !== "mohamed") return { ok: false, error: "اللوحة دي للأدمن بس" };
+      const users = (await db.execute(
+        `select s.name, s.username, s.created_at,
+                count(o.id) as ops_count, max(o.created_at) as last_op
+         from supervisors s left join operations o on o.supervisor_id = s.id
+         group by s.id order by s.id`)).rows;
+      const stats = (await db.execute(
+        `select t.region, count(*) as techs,
+                sum(case when o.id is not null then 1 else 0 end) as done
+         from technicians t left join operations o on o.tech_code = t.code
+         group by t.region`)).rows;
+      return { ok: true, users, stats };
     }
     default:
       return { ok: false, error: "طلب غير معروف" };
