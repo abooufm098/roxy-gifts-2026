@@ -21,12 +21,12 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 110px}
 label{display:block;color:var(--muted);font-size:13px;margin:10px 0 6px}
 input{width:100%;background:#0A1730;border:1px solid rgba(242,101,34,.35);border-radius:14px;color:var(--text);padding:15px;font-size:17px;outline:none;box-shadow:inset 0 2px 8px rgba(0,0,0,.45);transition:border-color .2s,box-shadow .2s}
 input:focus{border-color:#F26522;box-shadow:inset 0 2px 8px rgba(0,0,0,.45),0 0 0 3px rgba(242,101,34,.22)}
-button{cursor:pointer;border:0;border-radius:14px;padding:14px 18px;font-size:16px;font-weight:700;font-family:inherit;transition:transform .15s,box-shadow .2s,filter .2s}
+button{cursor:pointer;border:0;border-radius:999px;padding:14px 18px;font-size:16px;font-weight:700;font-family:inherit;transition:transform .15s,box-shadow .2s,filter .2s}
 button:active{transform:scale(.98)}
 .btn-gold{background:linear-gradient(180deg,#FFC49A,#FF8A3D 30%,#F26522 62%,#C94F12);color:#fff;width:100%;min-height:54px;border:1px solid rgba(255,178,122,.85);box-shadow:0 12px 32px rgba(242,101,34,.40),inset 0 1px 0 #fff,inset 0 -3px 8px rgba(90,65,25,.5)}
 .btn-gold:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
-.btn-ghost{background:linear-gradient(180deg,#16305E,#0D1B36);color:#FFB27A;border:1px solid rgba(242,101,34,.55);box-shadow:inset 0 1px 0 rgba(255,178,122,.25)}
-.err{color:var(--err);font-size:14px;margin-top:10px;min-height:20px}
+.btn-ghost{background:linear-gradient(180deg,#16305E,#0A1730);color:#fff;border:1px solid rgba(242,101,34,.7);box-shadow:0 10px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,178,122,.35)}
+.err{color:#FF9AA0;font-size:14px;margin-top:10px;min-height:20px}
 .ok{color:var(--ok)}
 #login{max-width:420px;margin:24px auto}
 #dash{display:none}
@@ -45,7 +45,7 @@ button:active{transform:scale(.98)}
 .balance-sub .num{font-size:32px;font-weight:800;background:linear-gradient(180deg,#FFB27A,#F26522);-webkit-background-clip:text;background-clip:text;color:transparent}
 .balance-sub span{color:var(--muted);font-size:13px}
 .choice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
-.choice button{background:#0A1730;color:var(--muted);border:1px solid rgba(242,101,34,.3);padding:16px 8px;font-size:15px;min-height:54px}
+.choice button{background:linear-gradient(180deg,#16305E,#0A1730);color:#fff;border:1px solid rgba(242,101,34,.6);padding:16px 8px;font-size:15px;min-height:58px;box-shadow:0 10px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,178,122,.3)}
 .choice button.sel{border-color:#F26522;color:#fff;background:linear-gradient(180deg,#FFC49A,#FF8A3D 35%,#F26522 70%,#C94F12);box-shadow:0 10px 28px rgba(242,101,34,.4),inset 0 1px 0 #fff}
 .choice-info{border:1px solid rgba(242,101,34,.5);border-radius:14px;padding:12px;text-align:center;color:var(--gold2);font-weight:700;margin-bottom:6px;background:rgba(242,101,34,.08)}
 .locked{border:1px solid var(--err);color:var(--err);border-radius:14px;padding:12px;margin-top:12px;text-align:center;font-weight:700;background:rgba(217,107,112,.08)}
@@ -83,7 +83,7 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
     <label>كلمة المرور</label>
     <input id="password" type="password" autocomplete="current-password" dir="ltr" style="text-align:left">
     <div style="height:14px"></div>
-    <button class="btn-gold" id="loginBtn">دخول</button>
+    <button class="btn-gold" id="loginBtn">➜ دخول</button>
     <div class="err" id="loginErr"></div>
     <div style="height:10px"></div>
     <button class="btn-ghost" id="showRegBtn">أول مرة؟ اعمل حساب مستخدم</button>
@@ -98,7 +98,7 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
     <label>كلمة المرور</label>
     <input id="regPass" type="password" autocomplete="new-password" dir="ltr" style="text-align:left">
     <div style="height:14px"></div>
-    <button class="btn-gold" id="regBtn">إنشاء الحساب والدخول</button>
+    <button class="btn-gold" id="regBtn">➜ إنشاء الحساب والدخول</button>
     <div class="err" id="regErr"></div>
     <div style="height:10px"></div>
     <button class="btn-ghost" id="showLoginBtn">عندي حساب، دخول</button>
@@ -143,7 +143,7 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
       <div class="row"><span>المحافظة</span><b id="sumGov">—</b></div>
       <div class="row"><span>الاختيار</span><b id="sumGift">—</b></div>
       <div class="actions">
-        <button class="btn-gold" id="sendBtn" disabled>تأكيد وإرسال الهدية</button>
+        <button class="btn-gold" id="sendBtn" disabled>✓ تأكيد وإرسال الهدية</button>
         <button class="btn-ghost" id="resetBtn">إعادة الإدخال</button>
       </div>
       <div class="err" id="sendErr"></div>
@@ -154,7 +154,7 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
       <h2>تم الإرسال ✓</h2>
       <p>رقم العملية: <b id="opNum" style="color:var(--gold2)"></b></p>
       <div style="height:14px"></div>
-      <button class="btn-gold" id="againBtn">هدية جديدة</button>
+      <button class="btn-gold" id="againBtn">🎁 هدية جديدة</button>
     </div>
     <div class="card" id="adminCard" style="display:none">
       <h2>👑 لوحة الأدمن</h2>
@@ -173,7 +173,7 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
   <p id="confirmText" style="line-height:1.9"></p>
   <p style="color:var(--muted);font-size:13px;margin-top:8px">بعد التأكيد كود الفني هيتقفل نهائيًا ومش هيتعدل.</p>
   <div class="actions">
-    <button class="btn-gold" id="confirmYes">أيوه، ابعت</button>
+    <button class="btn-gold" id="confirmYes">✓ أيوه، ابعت</button>
     <button class="btn-ghost" id="confirmNo">إلغاء</button>
   </div>
 </dialog>
