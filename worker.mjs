@@ -263,6 +263,25 @@ export async function handle(action, args = {}, db) {
          order by t.region, t.governorate`)).rows;
       return { ok: true, users, stats, govs };
     }
+    case "submit_entry": {
+      const d = args.data || {};
+      if (!d.rep || !d.project) return { ok: false, error: "اكتب اسم المندوب واسم المشروع" };
+      await db.execute(`create table if not exists entries(
+        id integer primary key autoincrement, entry_number text, data text not null,
+        created_at text default (datetime('now')))`);
+      const ins = await db.execute("insert into entries(data) values (?)", [JSON.stringify(d)]);
+      const num = "ENTRY-" + String(ins.lastId).padStart(4, "0");
+      await db.execute("update entries set entry_number = ? where id = ?", [num, ins.lastId]);
+      return { ok: true, entry_number: num };
+    }
+    case "list_entries": {
+      if (!(await sessionSupervisor(db, args.p_token))) return SESSION_ERR;
+      await db.execute(`create table if not exists entries(
+        id integer primary key autoincrement, entry_number text, data text not null,
+        created_at text default (datetime('now')))`);
+      const { rows } = await db.execute("select entry_number, data, created_at from entries order by id");
+      return { ok: true, entries: rows };
+    }
     default:
       return { ok: false, error: "طلب غير معروف" };
   }
