@@ -46,7 +46,8 @@ button{cursor:pointer;border:0;border-radius:12px;padding:14px 18px;font-size:16
 .choice-info{border:1px solid var(--gold);border-radius:12px;padding:12px;text-align:center;color:var(--gold2);font-weight:700;margin-bottom:6px}
 .locked{border:1px solid var(--err);color:var(--err);border-radius:12px;padding:12px;margin-top:12px;text-align:center;font-weight:700}
 .summary{margin-top:14px}
-.summary .row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #34383e;font-size:15px}
+.summary .row,#adminCard .row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 0;border-bottom:1px solid #34383e;font-size:15px}
+#adminCard .row b{color:var(--gold2);white-space:nowrap}
 .summary .row b{color:var(--gold2)}
 .actions{display:flex;gap:10px;margin-top:14px}
 .actions .btn-gold{flex:2}.actions .btn-ghost{flex:1}
@@ -343,8 +344,8 @@ async function loadAdmin(){
   try{
     const r=await rpc('admin_users',{p_token:session.token});
     if(!r.ok){$('adminErr').textContent=r.error;return}
-    $('adminStats').innerHTML=r.stats.map(s=>'<div class="row"><span>'+s.region+'</span><b>اختار '+s.done+' من '+s.techs+' فني</b></div>').join('');
-    $('adminUsers').innerHTML='<div class="row"><span><b>المستخدم</b></span><b>عملياته</b></div>'+r.users.map(u=>'<div class="row"><span>'+u.name+' <span dir="ltr" style="color:var(--muted)">@'+u.username+'</span><br><small style="color:var(--muted)">سجل: '+(u.created_at||'').slice(0,10)+(u.last_op?' • آخر عملية: '+u.last_op.slice(0,16).replace('T',' '):'')+'</small></span><b>'+u.ops_count+'</b></div>').join('');
+    $('adminStats').innerHTML='<div class="row"><span><b>المنطقة</b></span><b>اللي اختاروا</b></div>'+r.stats.map(s=>'<div class="row"><span>'+s.region+'</span><b>'+s.done+' من '+s.techs+' فني</b></div>').join('');
+    $('adminUsers').innerHTML='<div class="row"><span><b>المستخدمين المسجلين ('+r.users.length+')</b></span><b>عدد العمليات</b></div>'+r.users.map(u=>'<div class="row"><span>'+u.name+' <span dir="ltr" style="color:var(--muted)">@'+u.username+'</span><br><small style="color:var(--muted)">تاريخ التسجيل: <span dir="ltr">'+(u.created_at||'').slice(0,10)+'</span>'+(u.last_op?' • آخر عملية: <span dir="ltr">'+u.last_op.slice(0,16).replace('T',' ')+'</span>':' • لسه ما بعتش عمليات')+'</small></span><b>'+u.ops_count+'</b></div>').join('');
   }catch(e){$('adminErr').textContent=e.message}
 }
 $('adminBtn').onclick=()=>{const c=$('adminCard');const show=c.style.display==='none';c.style.display=show?'block':'none';if(show)loadAdmin()};
