@@ -155,6 +155,8 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
       <h2>👑 لوحة الأدمن</h2>
       <div id="adminStats"></div>
       <div style="height:10px"></div>
+      <div id="adminGovs"></div>
+      <div style="height:10px"></div>
       <div id="adminUsers"></div>
       <div class="err" id="adminErr"></div>
     </div>
@@ -345,6 +347,7 @@ async function loadAdmin(){
     const r=await rpc('admin_users',{p_token:session.token});
     if(!r.ok){$('adminErr').textContent=r.error;return}
     $('adminStats').innerHTML='<div class="row"><span><b>المنطقة</b></span><b>اللي اختاروا</b></div>'+r.stats.map(s=>'<div class="row"><span>'+s.region+'</span><b>'+s.done+' من '+s.techs+' فني</b></div>').join('');
+    $('adminGovs').innerHTML='<div class="row"><span><b>المحافظة</b></span><b>اتسجل / باقي / الكل</b></div>'+(r.govs||[]).map(g=>'<div class="row"><span>'+g.governorate+' <small style="color:var(--muted)">('+g.region+')</small></span><b>'+g.done+' / '+(g.techs-g.done)+' / '+g.techs+'</b></div>').join('');
     $('adminUsers').innerHTML='<div class="row"><span><b>المستخدمين المسجلين ('+r.users.length+')</b></span><b>عدد العمليات</b></div>'+r.users.map(u=>'<div class="row"><span>'+u.name+' <span dir="ltr" style="color:var(--muted)">@'+u.username+'</span><br><small style="color:var(--muted)">تاريخ التسجيل: <span dir="ltr">'+(u.created_at||'').slice(0,10)+'</span>'+(u.last_op?' • آخر عملية: <span dir="ltr">'+u.last_op.slice(0,16).replace('T',' ')+'</span>':' • لسه ما بعتش عمليات')+'</small></span><b>'+u.ops_count+'</b></div>').join('');
   }catch(e){$('adminErr').textContent=e.message}
 }

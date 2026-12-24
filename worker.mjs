@@ -255,7 +255,13 @@ export async function handle(action, args = {}, db) {
                 sum(case when o.id is not null then 1 else 0 end) as done
          from technicians t left join operations o on o.tech_code = t.code
          group by t.region`)).rows;
-      return { ok: true, users, stats };
+      const govs = (await db.execute(
+        `select t.region, t.governorate, count(*) as techs,
+                sum(case when o.id is not null then 1 else 0 end) as done
+         from technicians t left join operations o on o.tech_code = t.code
+         group by t.region, t.governorate
+         order by t.region, t.governorate`)).rows;
+      return { ok: true, users, stats, govs };
     }
     default:
       return { ok: false, error: "طلب غير معروف" };
