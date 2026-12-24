@@ -79,10 +79,16 @@ export async function verifyPassword(password, stored) {
 }
 
 const SESSION_ERR = { ok: false, error: "الجلسة انتهت، سجل دخول تاني" };
-// Tier rule by إجمالي أسهم الهدايا (Mohamed, 2026-12-23):
-// 2000-11999: full gift OR full coupons. 12000-187000: full gift OR 50% gift + 50% coupons.
-export function tierOf(shares) {
+// Tier rules (Mohamed): قبلي by أسهم الهدايا 2000-11999 tier1, 12000-187000 tier2.
+// بحري by النقاط 15-315 tier1 (برونزي/فضي), 316+ tier2 (دهبي/ماسي).
+// Tier1: full gift OR full coupons. Tier2: full gift OR 50% gift + 50% coupons.
+export function tierOf(shares, region) {
   const n = Number(shares) || 0;
+  if (region === "بحري") {
+    if (n >= 15 && n <= 315) return 1;
+    if (n >= 316) return 2;
+    return 0;
+  }
   if (n >= 2000 && n <= 11999) return 1;
   if (n >= 12000 && n <= 187000) return 2;
   return 0;
@@ -140,7 +146,7 @@ export async function handle(action, args = {}, db) {
     case "lookup_tech": {
       if (!(await sessionSupervisor(db, args.p_token))) return SESSION_ERR;
       const { rows } = await db.execute(
-        "select code, name, mobile, governorate, centre, balance, gift_shares, gift_coupons from technicians where code = ?",
+        "select code, name, mobile, governorate, centre, balance, gift_shares, gift_coupons, region from technicians where code = ?",
         [String(args.p_code || "").trim()]);
       const tech = rows[0];
       if (!tech) return { ok: false, error: "كود الفني مش موجود" };
@@ -151,8 +157,8 @@ export async function handle(action, args = {}, db) {
     case "lookup_gift": {
       if (!(await sessionSupervisor(db, args.p_token))) return SESSION_ERR;
       const { rows } = await db.execute(
-        "select code, name, value, coupon_price, details from gifts where code = ?",
-        [String(args.p_code || "").trim()]);
+        "select code, name, value, coupon_price, details, region from gifts where region = ? and code = ?",
+        [String(args.p_region || "قبلي").trim(), String(args.p_code || "").trim()]);
       if (!rows[0]) return { ok: false, error: "كود الهدية مش موجود" };
       return { ok: true, gift: rows[0] };
     }
@@ -163,7 +169,7 @@ export async function handle(action, args = {}, db) {
       const giftCode = String(args.p_gift_code || "").trim();
       const choice = String(args.p_choice || "gift").trim(); // gift | coupons | half
       const tech = (await db.execute(
-        "select code, governorate, balance, gift_shares, gift_coupons from technicians where code = ?",
+        "select code, governorate, balance, gift_shares, gift_coupons, region from technicians where code = ?",
         [techCode])).rows[0];
       if (!tech) return { ok: false, error: "كود الفني مش موجود" };
       const existing = (await db.execute(
@@ -172,8 +178,8 @@ export async function handle(action, args = {}, db) {
       if (existing) return { ok: false, locked: true, error: "الفني ده اختار هديته خلاص",
         gift_code: existing.gift_code, choice_type: existing.choice_type,
         coupons_count: existing.coupons_count, op_number: existing.op_number };
-      const tier = tierOf(tech.gift_shares);
-      if (!tier) return { ok: false, error: Number(tech.gift_shares) < 2000 ? "أسهم الهدايا أقل من 2000، مفيش كوبونات" : "أسهم الهدايا خارج الشرائح، كلم محمد" };
+      const tier = tierOf(tech.gift_shares, tech.region);
+      if (!tier) return { ok: false, error: tech.region === "بحري" ? "النقاط أقل من 15، مفيش كوبونات" : (Number(tech.gift_shares) < 2000 ? "أسهم الهدايا أقل من 2000، مفيش كوبونات" : "أسهم الهدايا خارج الشرائح، كلم محمد") };
       const totalCoupons = Number(tech.gift_coupons) || 0;
       let couponsCount = 0, gift = null, maxGiftPrice = 0;
       if (tier === 1 && choice === "coupons") {
@@ -188,7 +194,7 @@ export async function handle(action, args = {}, db) {
       }
       if (choice !== "coupons") {
         gift = (await db.execute(
-          "select code, value, coupon_price from gifts where code = ?", [giftCode])).rows[0];
+          "select code, value, coupon_price from gifts where region = ? and code = ?", [tech.region || "قبلي", giftCode])).rows[0];
         if (!gift) return { ok: false, error: "كود الهدية مش موجود" };
         if (!Number(gift.coupon_price))
           return { ok: false, error: "الهدية دي مش متسعرة بالكوبونات، كلم محمد" };
@@ -230,7 +236,7 @@ export async function handle(action, args = {}, db) {
       const { rows } = await db.execute(
         `select o.op_number, o.supervisor_name as supervisor, o.tech_code,
                 coalesce(t.name,'') as tech_name, o.governorate,
-                coalesce(t.centre,'') as centre, o.gift_code, o.choice_type, o.coupons_count, o.created_at
+                coalesce(t.centre,'') as centre, coalesce(t.region,'قبلي') as region, o.gift_code, o.choice_type, o.coupons_count, o.created_at
          from operations o left join technicians t on t.code = o.tech_code
          order by o.id`);
       return { ok: true, operations: rows };

@@ -211,7 +211,7 @@ $('regBtn').onclick=async()=>{
   $('regBtn').disabled=false;$('regBtn').textContent='إنشاء الحساب والدخول';
 };
 $('logoutBtn').onclick=()=>{session=null;try{localStorage.removeItem('roxy_session')}catch(e){}location.reload()};
-function tierOf(shares){const n=Number(shares)||0;if(n>=2000&&n<=11999)return 1;if(n>=12000&&n<=187000)return 2;return 0}
+function tierOf(shares,region){const n=Number(shares)||0;if(region==='بحري'){if(n>=15&&n<=315)return 1;if(n>=316)return 2;return 0}if(n>=2000&&n<=11999)return 1;if(n>=12000&&n<=187000)return 2;return 0}
 function maxGiftPrice(){if(!tech)return 0;const c=Number(tech.gift_coupons)||0;return choice==='half'?Math.floor(c/2):c}
 function couponsForChoice(){if(!tech||!choice)return 0;const c=Number(tech.gift_coupons)||0;return choice==='coupons'?c:choice==='half'?Math.ceil(c/2):0}
 function choiceText(){
@@ -230,8 +230,8 @@ function renderChoice(){
   $('giftCode').disabled=!choice||choice==='coupons';
   $('giftCode').placeholder=choice?'مثال: 3':'اختار الأول';$('giftCodeLabel').style.display='block';$('giftCode').style.display='block';
   if(!tech||techLocked)return;
-  const tier=tierOf(tech.gift_shares),c=Number(tech.gift_coupons)||0;
-  if(!tier){box.innerHTML='<div class="locked">'+(Number(tech.gift_shares)<2000?'أسهم الهدايا أقل من 2000، مفيش كوبونات':'أسهم الهدايا خارج الشرائح، كلم محمد')+'</div>';$('giftCode').disabled=true;return}
+  const tier=tierOf(tech.gift_shares,tech.region),c=Number(tech.gift_coupons)||0;
+  if(!tier){box.innerHTML='<div class="locked">'+(tech.region==='بحري'?'النقاط أقل من 15، مفيش كوبونات':(Number(tech.gift_shares)<2000?'أسهم الهدايا أقل من 2000، مفيش كوبونات':'أسهم الهدايا خارج الشرائح، كلم محمد'))+'</div>';$('giftCode').disabled=true;return}
   if(tier===2){
     if(choice!=='gift'&&choice!=='half')choice=null;
     box.innerHTML='<div class="choice">'+
@@ -274,7 +274,7 @@ $('techCode').addEventListener('input',()=>{
         '<div><b>المحافظة</b>'+tech.governorate+'</div><div><b>المركز</b>'+tech.centre+'</div></div>'+
         '<div class="balance"><span>إجمالي الرصيد</span><div class="num">'+fmt(tech.balance)+'</div></div>'+
         '<div class="balance-sub">'+
-        '<div class="cell"><span>إجمالي أسهم الهدايا</span><div class="num">'+fmt(tech.gift_shares||0)+'</div></div>'+
+        '<div class="cell"><span>'+(tech.region==='بحري'?'إجمالي نقاط الهدايا':'إجمالي أسهم الهدايا')+'</span><div class="num">'+fmt(tech.gift_shares||0)+'</div></div>'+
         '<div class="cell"><span>عدد كوبونات الهدايا</span><div class="num">'+fmt(tech.gift_coupons||0)+'</div></div></div>'+
         (techLocked?'<div class="locked">الفني ده اختار هديته خلاص<br>'+
           (r.lock.choice_type==='coupons'?'كوبونات كاملة: '+fmt(r.lock.coupons_count):
@@ -290,7 +290,7 @@ $('giftCode').addEventListener('input',()=>{
   const code=$('giftCode').value.trim();if(!code)return;
   gTimer=setTimeout(async()=>{
     try{
-      const r=await rpc('lookup_gift',{p_token:session.token,p_code:code});
+      const r=await rpc('lookup_gift',{p_token:session.token,p_code:code,p_region:tech?tech.region:'قبلي'});
       if(!r.ok){$('giftErr').textContent=r.error;return}
       gift=r.gift;
       $('giftBox').innerHTML='<div class="kv"><div><b>اسم الهدية</b>'+gift.name+'</div>'+
