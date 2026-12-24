@@ -272,9 +272,9 @@ $('techCode').addEventListener('input',()=>{
       $('techBox').innerHTML=
         '<div class="kv"><div><b>اسم الفني</b>'+tech.name+'</div><div><b>رقم الموبايل</b><span dir="ltr">'+tech.mobile+'</span></div>'+
         '<div><b>المحافظة</b>'+tech.governorate+'</div><div><b>المركز</b>'+tech.centre+'</div></div>'+
-        '<div class="balance"><span>إجمالي الرصيد</span><div class="num">'+fmt(tech.balance)+'</div></div>'+
+        '<div class="balance"><span>'+(tech.region==='بحري'?'إجمالي عدد الكوبونات':'إجمالي الرصيد')+'</span><div class="num">'+fmt(tech.balance)+'</div></div>'+
         '<div class="balance-sub">'+
-        '<div class="cell"><span>'+(tech.region==='بحري'?'إجمالي نقاط الهدايا':'إجمالي أسهم الهدايا')+'</span><div class="num">'+fmt(tech.gift_shares||0)+'</div></div>'+
+        '<div class="cell"><span>'+(tech.region==='بحري'?'إجمالي كوبونات الهدايا':'إجمالي أسهم الهدايا')+'</span><div class="num">'+fmt(tech.gift_shares||0)+'</div></div>'+
         '<div class="cell"><span>عدد كوبونات الهدايا</span><div class="num">'+fmt(tech.gift_coupons||0)+'</div></div></div>'+
         (techLocked?'<div class="locked">الفني ده اختار هديته خلاص<br>'+
           (r.lock.choice_type==='coupons'?'كوبونات كاملة: '+fmt(r.lock.coupons_count):
