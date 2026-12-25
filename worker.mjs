@@ -275,7 +275,8 @@ export async function handle(action, args = {}, db) {
       const d = args.data || {};
       d.rep = sup.name;
       if (d.fields) d.fields.rep = sup.name;
-      if (!d.project) return { ok: false, error: "اكتب اسم المشروع" };
+      const req = [["report","رقم البلاغ"],["techname","اسم الفني"],["techphone","رقم الفني"],["gov","المحافظة"],["centre","المركز"],["date","التاريخ"],["project","اسم المشروع"],["area","المنطقة"],["company","اسم الشركة"],["engineer","المهندس المسؤول"],["mobile","رقم الموبايل"],["floors","الدور"]];
+      for (const [k, name] of req) if (!String(d[k] ?? "").trim()) return { ok: false, error: "اكتب " + name + " الأول" };
       await db.execute(`create table if not exists entry_reports(report text primary key, entry_number text)`);
       if (d.report) {
         const dup = await db.execute("select entry_number from entry_reports where report = ?", [String(d.report)]);
