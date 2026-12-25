@@ -264,13 +264,18 @@ export async function handle(action, args = {}, db) {
       return { ok: true, users, stats, govs };
     }
     case "check_report": {
+      if (!(await sessionSupervisor(db, args.p_token))) return SESSION_ERR;
       await db.execute(`create table if not exists entry_reports(report text primary key, entry_number text)`);
       const dup = await db.execute("select entry_number from entry_reports where report = ?", [String(args.report || "")]);
       return { ok: true, exists: dup.rows.length > 0, entry_number: dup.rows[0]?.entry_number || null };
     }
     case "submit_entry": {
+      const sup = await sessionSupervisor(db, args.p_token);
+      if (!sup) return SESSION_ERR;
       const d = args.data || {};
-      if (!d.rep || !d.project) return { ok: false, error: "اكتب اسم المندوب واسم المشروع" };
+      d.rep = sup.name;
+      if (d.fields) d.fields.rep = sup.name;
+      if (!d.project) return { ok: false, error: "اكتب اسم المشروع" };
       await db.execute(`create table if not exists entry_reports(report text primary key, entry_number text)`);
       if (d.report) {
         const dup = await db.execute("select entry_number from entry_reports where report = ?", [String(d.report)]);
