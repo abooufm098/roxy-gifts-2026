@@ -266,12 +266,18 @@ export async function handle(action, args = {}, db) {
     case "submit_entry": {
       const d = args.data || {};
       if (!d.rep || !d.project) return { ok: false, error: "اكتب اسم المندوب واسم المشروع" };
+      await db.execute(`create table if not exists entry_reports(report text primary key, entry_number text)`);
+      if (d.report) {
+        const dup = await db.execute("select entry_number from entry_reports where report = ?", [String(d.report)]);
+        if (dup.rows.length) return { ok: false, error: "رقم البلاغ ده اتسجل قبل كده (" + dup.rows[0].entry_number + ")" };
+      }
       await db.execute(`create table if not exists entries(
         id integer primary key autoincrement, entry_number text, data text not null,
         created_at text default (datetime('now')))`);
       const ins = await db.execute("insert into entries(data) values (?)", [JSON.stringify(d)]);
       const num = "ENTRY-" + String(ins.lastId).padStart(4, "0");
       await db.execute("update entries set entry_number = ? where id = ?", [num, ins.lastId]);
+      if (d.report) await db.execute("insert or ignore into entry_reports(report, entry_number) values (?, ?)", [String(d.report), num]);
       return { ok: true, entry_number: num };
     }
     case "list_entries": {
