@@ -263,6 +263,11 @@ export async function handle(action, args = {}, db) {
          order by t.region, t.governorate`)).rows;
       return { ok: true, users, stats, govs };
     }
+    case "check_report": {
+      await db.execute(`create table if not exists entry_reports(report text primary key, entry_number text)`);
+      const dup = await db.execute("select entry_number from entry_reports where report = ?", [String(args.report || "")]);
+      return { ok: true, exists: dup.rows.length > 0, entry_number: dup.rows[0]?.entry_number || null };
+    }
     case "submit_entry": {
       const d = args.data || {};
       if (!d.rep || !d.project) return { ok: false, error: "اكتب اسم المندوب واسم المشروع" };
