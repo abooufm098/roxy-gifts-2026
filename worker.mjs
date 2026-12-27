@@ -111,7 +111,7 @@ async function newSession(db, supervisorId) {
 }
 
 
-export async function handle(action, args = {}, db) {
+export async function handle(action, args = {}, db, env = {}) {
   switch (action) {
     case "login_supervisor": {
       const username = String(args.p_username || "").trim().toLowerCase();
@@ -299,13 +299,118 @@ export async function handle(action, args = {}, db) {
       const { rows } = await db.execute("select entry_number, data, created_at from entries order by id");
       return { ok: true, entries: rows };
     }
+    case "sync_now": {
+      const sup = await sessionSupervisor(db, args.p_token);
+      if (!sup || sup.username !== "mohamed") return { ok: false, error: "للأدمن بس" };
+      try { return { ok: true, sync: await syncAll(db, env, fetch, { badSecret: !!args.bad_secret }) }; }
+      catch (e) { return { ok: false, error: String(e.message || e) }; }
+    }
+    case "sync_status": {
+      const sup = await sessionSupervisor(db, args.p_token);
+      if (!sup || sup.username !== "mohamed") return { ok: false, error: "للأدمن بس" };
+      await db.execute(`create table if not exists sync_state(key text primary key, last_id integer not null default 0)`);
+      const { rows } = await db.execute("select key, last_id from sync_state");
+      return { ok: true, cursors: rows };
+    }
+    case "sync_seed": {
+      const sup = await sessionSupervisor(db, args.p_token);
+      if (!sup || sup.username !== "mohamed") return { ok: false, error: "للأدمن بس" };
+      await db.execute(`create table if not exists sync_state(key text primary key, last_id integer not null default 0)`);
+      await db.execute(`create table if not exists entries(id integer primary key autoincrement, entry_number text, data text not null, created_at text default (datetime('now')))`);
+      for (const [key, table] of [["entries", "entries"], ["operations", "operations"]]) {
+        const m = (await db.execute(`select coalesce(max(id),0) as m from ${table}`)).rows[0].m;
+        await db.execute("insert into sync_state(key,last_id) values(?,?) on conflict(key) do update set last_id=excluded.last_id", [key, Number(m)]);
+      }
+      const { rows } = await db.execute("select key, last_id from sync_state");
+      return { ok: true, cursors: rows };
+    }
     default:
       return { ok: false, error: "طلب غير معروف" };
   }
 }
 
+
+// ---- Sheet sync (no AI): scheduled every 15 min, cursor in Turso sync_state,
+// appends via Apps Script Web App (secret-checked, LockService + ID dedupe).
+// Cursor advances ONLY after the whole append succeeds.
+const ENTRY_HEADERS = ["رقم الإدخال", "رقم البلاغ", "اسم المندوب", "كود الفني", "اسم الفني", "رقم الفني", "المحافظة", "المركز", "التاريخ والوقت", "التاريخ", "عدد الشهادات", "رقم الضمان من", "رقم الضمان إلى", "اسم المشروع", "المنطقة", "اسم الشركة", "المهندس المسؤول", "رقم الموبايل", "الدور", "عدد حمامات", "عدد مطابخ", "عدد صواعد", "داخلي: متر مواسير 25 مم", "داخلي: طبة اختبار لحام", "داخلي: كوع 45 لحام", "داخلي: كوع لحام", "داخلي: جلبة لحام", "داخلي: كرنك لحام", "داخلي: مشترك لحام", "داخلي: كوع نحاس", "داخلي: مشترك نحاس", "داخلي: جلبة ذكر نحاس", "داخلي: جلبة سن انثى نحاس", "داخلي: مسطرة خلاط", "داخلي: محبس دفن", "داخلي: محبس لاكورين 25", "داخلي: محبس الماني", "داخلي: مشترك صليبة لحام 25", "داخلي: كوع سبيل لحام 25", "داخلي: بيبة pp", "داخلي: مواسير 50 مم pp", "داخلي: ياردة 50 مم 50 سم pp", "داخلي: ياردة 50 مم 75 سم pp", "داخلي: ياردة 50 مم 150 سم pp", "داخلي: كوع 87.50 50 مم pp", "داخلي: كوع 45 50 مم pp", "داخلي: مشترك 45 50 مم pp", "داخلي: جلبة 50 مم pp", "داخلي: سيفون pp", "داخلي: مسلوب pp", "داخلي: شحم نباتي PP", "داخلي: عزل اسمنتي", "داخلي: متر مواسير", "داخلي: طبة اختبار لحام", "داخلي: كوع 45 لحام", "داخلي: كوع لحام", "داخلي: جلبة لحام", "داخلي: كرنك لحام", "داخلي: مشترك لحام", "داخلي: كوع نحاس", "داخلي: مشترك نحاس", "داخلي: جلبة ذكر نحاس", "داخلي: جلبة سن انثى نحاس", "داخلي: مسطرة خلاط", "داخلي: محبس دفن", "داخلي: محبس لاكورين 25", "داخلي: متر مواسير 1.50 او 2 او 3", "داخلي: بيبة", "داخلي: كوع صرف", "داخلي: كوع بانيو او جلبة سن", "داخلي: مجمع الصرف", "داخلي: سيفون", "داخلي: متر مواسير 1", "داخلي: مشترك 1.5 او 2", "داخلي: لصق", "خارجي: متر مواسير 25", "خارجي: متر مواسير 32", "خارجي: متر مواسير 50", "خارجي: متر مواسير 63", "خارجي: محبس لاكورين 25", "خارجي: محبس لاكورين 32", "خارجي: محبس لاكورين 50", "خارجي: محبس لاكورين 63", "خارجي: كوع لحام 25 او 32", "خارجي: كوع لحام 50", "خارجي: كوع لحام 63", "خارجي: مشترك لحام 25 او 32", "خارجي: مشترك لحام 50", "خارجي: مشترك لحام 63", "خارجي: طبة كاب 25 او 32", "خارجي: طبة كاب 50", "خارجي: طبة كاب 63", "خارجي: جلبة لحام 25 او 32", "خارجي: جلبة لحام 50", "خارجي: جلبة لحام 63", "خارجي: جلبة سن 25 او 32", "خارجي: جلبة سن 50", "خارجي: جلبة سن 63", "خارجي: مشترك نقاص 32", "خارجي: مشترك نقاص 50", "خارجي: بطارية", "خارجي: لاكور تجميع 25", "خارجي: لاكور تجميع 32", "خارجي: لاكور تجميع 50", "خارجي: لاكور تجميع 63", "خارجي: مواسير 75 مم pp", "خارجي: مواسير 110 مم pp", "خارجي: ياردة 110 مم 50 سم pp", "خارجي: مشترك 50/110 مم pp", "خارجي: مشترك 75/110 pp", "خارجي: مشترك 110 بباب pp", "خارجي: مشترك 110 pp", "خارجي: جلبة 110 pp", "خارجي: جلبة 75 pp", "خارجي: كوع 87.50 بباب 110 pp", "خارجي: كوع عادة بباب 75 pp", "خارجي: مسلوب 50/110 pp", "خارجي: مسلوب 75/110 pp", "خارجي: طبة تسليك pp", "خارجي: متر مواسير 25", "خارجي: متر مواسير 32", "خارجي: متر مواسير 50", "خارجي: متر مواسير 63", "خارجي: محبس لاكورين 25", "خارجي: محبس لاكورين 32", "خارجي: محبس لاكورين 50", "خارجي: محبس لاكورين 63", "خارجي: كوع لحام 25 او 32", "خارجي: كوع لحام 50", "خارجي: كوع لحام 63", "خارجي: مشترك لحام 25 او 32", "خارجي: مشترك لحام 50", "خارجي: مشترك لحام 63", "خارجي: طبة كاب 25 او 32", "خارجي: طبة كاب 50", "خارجي: طبة كاب 63", "خارجي: جلبة لحام 25 او 32", "خارجي: جلبة لحام 50", "خارجي: جلبة لحام 63", "خارجي: جلبة سن 25 او 32", "خارجي: جلبة سن 50", "خارجي: جلبة سن 63", "خارجي: مشترك نقاص 32", "خارجي: مشترك نقاص 50", "خارجي: متر مواسير 2 او 3", "خارجي: متر مواسير 4", "خارجي: متر مواسير 6", "خارجي: 32 مم متر مواسير", "خارجي: كوع 2 او 3", "خارجي: كوع 4", "خارجي: كوع بباب 2 او 3", "خارجي: كوع بباب 4", "خارجي: مشترك 2 بباب او 3", "خارجي: مشترك 2 او 3", "خارجي: مشترك 4", "خارجي: مشترك 4 بباب", "خارجي: مشترك 4 مسلوب", "خارجي: مشترك بباب 6 مسلوب", "خارجي: مشترك 6", "خارجي: مشترك بباب 6", "خارجي: جلبة 2 او 3", "خارجي: جلبة 4", "خارجي: جلبة 6", "خارجي: طبة كاب/طبة تسليك 3 او 4", "خارجي: طبة كاب/طبة تسليك 6", "خارجي: جرجوري مطر 3 او 4", "خارجي: صليبة 3 او 4", "خارجي: كوع 6", "خارجي: كوع بباب 6"];
+function cairoStamp(created) {
+  if (!created) return "";
+  const d = new Date(String(created).replace(" ", "T") + (String(created).includes("Z") ? "" : "Z"));
+  if (isNaN(d)) return String(created);
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    second: "2-digit", hour12: false }).formatToParts(d).map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
+}
+function entryRow(e) {
+  let data = {};
+  try { data = typeof e.data === "string" ? JSON.parse(e.data) : (e.data || {}); } catch {}
+  const f = data.fields || {};
+  const fv = (k) => { const v = f[k] ?? data[k] ?? ""; return v === null ? "" : v; };
+  const base = { "رقم الإدخال": e.entry_number, "رقم البلاغ": fv("report"), "اسم المندوب": fv("rep"),
+    "كود الفني": fv("tech"), "اسم الفني": fv("techname"), "رقم الفني": fv("techphone"),
+    "المحافظة": fv("gov"), "المركز": fv("centre"), "التاريخ والوقت": cairoStamp(e.created_at),
+    "التاريخ": fv("date"), "عدد الشهادات": fv("wcount"), "رقم الضمان من": fv("wfrom"),
+    "رقم الضمان إلى": fv("wto"), "اسم المشروع": fv("project"), "المنطقة": fv("area"),
+    "اسم الشركة": fv("company"), "المهندس المسؤول": fv("engineer"), "رقم الموبايل": fv("mobile"),
+    "الدور": fv("floors"), "عدد حمامات": fv("bath"), "عدد مطابخ": fv("kitchen"), "عدد صواعد": fv("risers") };
+  const dakhli = data.dakhli || {}, khariji = data.khariji || {};
+  return ENTRY_HEADERS.map(h => h in base ? base[h]
+    : h.startsWith("داخلي: ") ? (dakhli[h.slice(7)] ?? "")
+    : h.startsWith("خارجي: ") ? (khariji[h.slice(7)] ?? "") : "");
+}
+function opRow(o) {
+  const stamp = cairoStamp(o.created_at);
+  const [date, time] = stamp.includes(" ") ? stamp.split(" ") : [stamp, ""];
+  return [o.tech_code || "", o.tech_name || "", o.centre || "", o.governorate || "",
+    o.choice_type === "coupons" ? "" : (o.gift_code || ""),
+    o.coupons_count ? o.coupons_count : "", o.supervisor || "", o.op_number, date, time];
+}
+export async function syncAll(db, env, fetchFn = fetch, opts = {}) {
+  await db.execute(`create table if not exists sync_state(key text primary key, last_id integer not null default 0)`);
+  await db.execute(`create table if not exists entries(id integer primary key autoincrement, entry_number text, data text not null, created_at text default (datetime('now')))`);
+  const results = {};
+  const jobs = [
+    { key: "entries", sheetId: env.SYNC_ENTRIES_SHEET,
+      sql: "select id, entry_number, data, created_at from entries where id > ? order by id limit 500",
+      batches: (rows) => [{ tab: "الورقة1", idCol: 1, rows: rows.map(entryRow) }] },
+    { key: "operations", sheetId: env.SYNC_OPS_SHEET,
+      sql: `select o.id, o.op_number, o.supervisor_name as supervisor, o.tech_code,
+              coalesce(t.name,'') as tech_name, o.governorate, coalesce(t.centre,'') as centre,
+              coalesce(t.region,'قبلي') as region, o.gift_code, o.choice_type, o.coupons_count, o.created_at
+            from operations o left join technicians t on t.code = o.tech_code
+            where o.id > ? order by o.id limit 500`,
+      batches: (rows) => ["قبلي", "بحري"].map(tab => ({ tab, idCol: 8,
+        rows: rows.filter(o => (o.region === "بحري" ? "بحري" : "قبلي") === tab).map(opRow) }))
+        .filter(b => b.rows.length) },
+  ];
+  for (const job of jobs) {
+    const cur = (await db.execute("select last_id from sync_state where key = ?", [job.key])).rows[0];
+    const cursor = cur ? Number(cur.last_id) : 0;
+    const { rows } = await db.execute(job.sql, [cursor]);
+    if (!rows.length) { results[job.key] = { added: 0, cursor }; continue; }
+    const r = await fetchFn(env.SHEET_WEBAPP_URL, { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ secret: opts.badSecret ? "wrong" : env.SHEET_SECRET,
+        sheetId: job.sheetId, batches: job.batches(rows) }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error("sheet append failed for " + job.key + ": " + (j.error || r.status));
+    const maxId = Math.max(...rows.map(x => Number(x.id)));
+    await db.execute("insert into sync_state(key,last_id) values(?,?) on conflict(key) do update set last_id=excluded.last_id",
+      [job.key, maxId]);
+    results[job.key] = { added: j.added, skipped: j.skipped, cursor: maxId };
+  }
+  return results;
+}
+
 // ---- Cloudflare Worker entry
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(syncAll(tursoDb(env.TURSO_URL, env.TURSO_TOKEN), env)
+      .then(r => console.log("sync", JSON.stringify(r)))
+      .catch(e => console.error("sync failed", e)));
+  },
   async fetch(req, env) {
     const allowed = env.ALLOWED_ORIGIN || "https://abooufm098.github.io";
     const origin = req.headers.get("origin") || "";
@@ -320,7 +425,7 @@ export default {
       return new Response(JSON.stringify({ ok: false, error: "POST بس" }), { status: 405, headers: cors });
     try {
       const { action, args } = await req.json();
-      const result = await handle(action, args || {}, tursoDb(env.TURSO_URL, env.TURSO_TOKEN));
+      const result = await handle(action, args || {}, tursoDb(env.TURSO_URL, env.TURSO_TOKEN), env);
       return new Response(JSON.stringify(result), { headers: cors });
     } catch (e) {
       console.error(e);

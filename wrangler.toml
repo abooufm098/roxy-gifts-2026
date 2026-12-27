@@ -1,7 +1,11 @@
 name = "roxy-gifts-api"
 main = "worker.mjs"
 compatibility_date = "2026-12-01"
-
-
 workers_dev = true
-# Cloudflare Workers Builds deployment
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[vars]
+SYNC_ENTRIES_SHEET = "1nDeDtlSfuOJX_7JLITVfpRpk6GLa0zPBShvEw2T_bI0"
+SYNC_OPS_SHEET = "1nDeDtlSfuOJX_7JLITVfpRpk6GLa0zPBShvEw2T_bI0"
