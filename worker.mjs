@@ -301,13 +301,13 @@ export async function handle(action, args = {}, db, env = {}) {
     }
     case "sync_now": {
       const sup = await sessionSupervisor(db, args.p_token);
-      if (!sup || sup.username !== "mohamed") return { ok: false, error: "للأدمن بس" };
+      if (!sup || !["mohamed", "sheet_sync"].includes(sup.username)) return { ok: false, error: "للأدمن بس" };
       try { return { ok: true, sync: await syncAll(db, env, fetch, { badSecret: !!args.bad_secret }) }; }
       catch (e) { return { ok: false, error: String(e.message || e) }; }
     }
     case "sync_status": {
       const sup = await sessionSupervisor(db, args.p_token);
-      if (!sup || sup.username !== "mohamed") return { ok: false, error: "للأدمن بس" };
+      if (!sup || !["mohamed", "sheet_sync"].includes(sup.username)) return { ok: false, error: "للأدمن بس" };
       await db.execute(`create table if not exists sync_state(key text primary key, last_id integer not null default 0)`);
       const { rows } = await db.execute("select key, last_id from sync_state");
       return { ok: true, cursors: rows };
