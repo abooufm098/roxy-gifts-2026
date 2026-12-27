@@ -7,5 +7,5 @@ workers_dev = true
 crons = ["*/15 * * * *"]
 
 [vars]
-SYNC_ENTRIES_SHEET = "1nDeDtlSfuOJX_7JLITVfpRpk6GLa0zPBShvEw2T_bI0"
-SYNC_OPS_SHEET = "1nDeDtlSfuOJX_7JLITVfpRpk6GLa0zPBShvEw2T_bI0"
+SYNC_ENTRIES_SHEET = "17uZuMBlt3FYl0gAui7xlVnUWrTL68FN2nPIr-IR2nYc"
+SYNC_OPS_SHEET = "1eE2J3uOGl3uaC4t7QjEQ7YqW-HNelwCRKD3pOg8xFJg"
