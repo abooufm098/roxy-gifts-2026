@@ -102,6 +102,33 @@ async function sessionSupervisor(db, token) {
     [String(token), new Date().toISOString()]);
   return rows[0] || null;
 }
+// ---- Technician data update (ID card OCR on device; image never sent).
+// Stores national_id + id_name in SEPARATE columns; technicians.name is
+// NEVER touched by this flow (Mohamed's explicit order 2026-12-30).
+let techIdColsReady = false;
+async function ensureTechIdCols(db) {
+  if (techIdColsReady) return;
+  for (const col of ["national_id text", "id_name text", "id_updated_by text", "id_updated_at text"]) {
+    try { await db.execute(`alter table technicians add column ${col}`); }
+    catch (e) { if (!/duplicate column/i.test(e.message)) throw e; }
+  }
+  await db.execute(`create table if not exists technician_updates(
+    id integer primary key autoincrement, tech_code text not null,
+    id_name text, national_id_last4 text, updated_by text,
+    created_at text default (datetime('now')))`);
+  techIdColsReady = true;
+}
+const GOV_CODES = new Set(["01","02","03","04","11","12","13","14","15","16","17","18","19","21","22","23","24","25","26","27","28","29","31","32","33","34","35","88"]);
+export function validNationalId(nid) {
+  if (!/^[23]\d{13}$/.test(nid)) return false;
+  const year = (nid[0] === "2" ? 1900 : 2000) + Number(nid.slice(1, 3));
+  const month = Number(nid.slice(3, 5)), day = Number(nid.slice(5, 7));
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return false;
+  if (d.getTime() > Date.now()) return false;
+  return GOV_CODES.has(nid.slice(7, 9));
+}
+const maskNid = (nid) => nid ? "**********" + String(nid).slice(-4) : null;
 async function newSession(db, supervisorId) {
   const token = crypto.randomUUID();
   const expires = new Date(Date.now() + 12 * 3600 * 1000).toISOString();
@@ -299,6 +326,67 @@ export async function handle(action, args = {}, db, env = {}) {
       const { rows } = await db.execute("select entry_number, data, created_at from entries order by id");
       return { ok: true, entries: rows };
     }
+    case "lookup_tech_update": {
+      if (!(await sessionSupervisor(db, args.p_token))) return SESSION_ERR;
+      await ensureTechIdCols(db);
+      const { rows } = await db.execute(
+        "select code, name, governorate, centre, region, national_id, id_name, id_updated_by, id_updated_at from technicians where code = ?",
+        [String(args.p_code || "").trim()]);
+      const t = rows[0];
+      if (!t) return { ok: false, error: "كود الفني مش موجود" };
+      return { ok: true, tech: { code: t.code, name: t.name, governorate: t.governorate,
+        centre: t.centre, region: t.region, id_name: t.id_name || null,
+        national_id_masked: maskNid(t.national_id), updated: !!t.national_id,
+        id_updated_by: t.id_updated_by || null, id_updated_at: t.id_updated_at || null } };
+    }
+    case "save_tech_update": {
+      const sup = await sessionSupervisor(db, args.p_token);
+      if (!sup) return SESSION_ERR;
+      await ensureTechIdCols(db);
+      const techCode = String(args.p_tech_code || "").trim();
+      const nid = String(args.p_national_id || "").replace(/[\s-]/g, "");
+      const idName = String(args.p_id_name || "").trim().replace(/\s+/g, " ");
+      if (!validNationalId(nid)) return { ok: false, error: "الرقم القومي مش صحيح، راجعه (14 رقم)" };
+      if (!/^[\u0600-\u06FF ]+$/.test(idName) || idName.split(" ").length < 2)
+        return { ok: false, error: "الاسم من البطاقة ناقص، راجعه" };
+      const tech = (await db.execute("select code from technicians where code = ?", [techCode])).rows[0];
+      if (!tech) return { ok: false, error: "كود الفني مش موجود" };
+      const dup = (await db.execute(
+        "select code from technicians where national_id = ? and code <> ?", [nid, techCode])).rows[0];
+      if (dup) return { ok: false, error: "الرقم القومي ده متسجل لفني تاني (كود " + dup.code + ")" };
+      // Only the ID columns are written; technicians.name is never touched.
+      await db.execute(
+        "update technicians set national_id = ?, id_name = ?, id_updated_by = ?, id_updated_at = datetime('now') where code = ?",
+        [nid, idName, sup.name, techCode]);
+      await db.execute(
+        "insert into technician_updates (tech_code, id_name, national_id_last4, updated_by) values (?,?,?,?)",
+        [techCode, idName, nid.slice(-4), sup.name]);
+      return { ok: true, tech_code: techCode, national_id_masked: maskNid(nid), updated_by: sup.name };
+    }
+    case "admin_updates": {
+      const sup = await sessionSupervisor(db, args.p_token);
+      if (!sup) return SESSION_ERR;
+      if (sup.username !== "mohamed") return { ok: false, error: "اللوحة دي للأدمن بس" };
+      await ensureTechIdCols(db);
+      const stats = (await db.execute(
+        `select region, count(*) as techs,
+                sum(case when national_id is not null then 1 else 0 end) as updated
+         from technicians group by region`)).rows;
+      const recent = (await db.execute(
+        `select tech_code, id_name, national_id_last4, updated_by, created_at
+         from technician_updates order by id desc limit 50`)).rows;
+      return { ok: true, stats, recent };
+    }
+    case "sync_alert_test": {
+      // Admin-only: exercise the KV failure counter/email path with a
+      // simulated sync result (reconciled into source 2026-12-30 so a Git
+      // deploy no longer drops it).
+      const sup = await sessionSupervisor(db, args.p_token);
+      if (!sup || sup.username !== "mohamed") return { ok: false, error: "للأدمن بس" };
+      const fail = args.p_mode !== "ok";
+      return runSyncWithAlert(db, env, fetch, Date.now(),
+        async () => { if (fail) throw new Error("sync_alert_test simulated failure"); return {}; });
+    }
     case "sync_now": {
       const sup = await sessionSupervisor(db, args.p_token);
       if (!sup || !["mohamed", "sheet_sync"].includes(sup.username)) return { ok: false, error: "للأدمن بس" };
@@ -308,14 +396,12 @@ export async function handle(action, args = {}, db, env = {}) {
     case "sync_status": {
       const sup = await sessionSupervisor(db, args.p_token);
       if (!sup || !["mohamed", "sheet_sync"].includes(sup.username)) return { ok: false, error: "للأدمن بس" };
-      await db.execute(`create table if not exists sync_state(key text primary key, last_id integer not null default 0)`);
       const { rows } = await db.execute("select key, last_id from sync_state");
       return { ok: true, cursors: rows };
     }
     case "sync_seed": {
       const sup = await sessionSupervisor(db, args.p_token);
       if (!sup || sup.username !== "mohamed") return { ok: false, error: "للأدمن بس" };
-      await db.execute(`create table if not exists sync_state(key text primary key, last_id integer not null default 0)`);
       await db.execute(`create table if not exists entries(id integer primary key autoincrement, entry_number text, data text not null, created_at text default (datetime('now')))`);
       for (const [key, table] of [["entries", "entries"], ["operations", "operations"]]) {
         const m = (await db.execute(`select coalesce(max(id),0) as m from ${table}`)).rows[0].m;
@@ -404,10 +490,52 @@ export async function syncAll(db, env, fetchFn = fetch, opts = {}) {
   return results;
 }
 
+// ---- Sync failure alert: 2 consecutive failures -> one email alert,
+// at most one per 6h while failing; success resets the counter.
+// Counter state lives in Workers KV (binding SYNC_STATE), NOT Turso:
+// if Turso itself is down the Worker must still count failures and alert.
+// Falls back to Turso sync_state only when no KV binding exists (local tests).
+async function syncStateGet(db, env, key) {
+  if (env && env.SYNC_STATE) return Number(await env.SYNC_STATE.get(key)) || 0;
+  const { rows } = await db.execute("select last_id from sync_state where key = ?", [key]);
+  return rows[0] ? Number(rows[0].last_id) : 0;
+}
+async function syncStateSet(db, env, key, value) {
+  if (env && env.SYNC_STATE) { await env.SYNC_STATE.put(key, String(value)); return; }
+  await db.execute("insert into sync_state(key,last_id) values(?,?) on conflict(key) do update set last_id=excluded.last_id",
+    [key, value]);
+}
+export async function runSyncWithAlert(db, env, fetchFn = fetch, now = Date.now(), syncFn = syncAll) {
+  try {
+    const r = await syncFn(db, env, fetchFn);
+    try { await syncStateSet(db, env, "fail_count", 0); } catch {}
+    return { ok: true, sync: r };
+  } catch (e) {
+    console.error("sync failed", e);
+    let alerted = false, failCount = null;
+    try {
+      failCount = (await syncStateGet(db, env, "fail_count")) + 1;
+      await syncStateSet(db, env, "fail_count", failCount);
+      const lastAlert = await syncStateGet(db, env, "last_alert_at");
+      if (failCount >= 2 && now / 1000 - lastAlert >= 6 * 3600) {
+        const when = cairoStamp(new Date(now).toISOString());
+        const msg = `مزامنة شيت ROXY فشلت ${failCount} مرات ورا بعض\nالوقت: ${when} (القاهرة)\nالخطأ: ${String(e && e.message || e).slice(0, 300)}\nالصفوف في أمان، المؤشر ما بيتحركش غير بعد نجاح الإضافة، والمحاولة بتتكرر كل 15 دقيقة.`;
+        const tr = await fetchFn(env.SHEET_WEBAPP_URL, { method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ secret: env.SHEET_SECRET, action: "alert",
+            to: "abooufm098@gmail.com", subject: "⚠️ فشل مزامنة شيت ROXY", body: msg }) });
+        const tj = await tr.json().catch(() => ({}));
+        if (tr.ok && tj.ok) { await syncStateSet(db, env, "last_alert_at", Math.floor(now / 1000)); alerted = true; }
+      }
+    } catch (e2) { console.error("sync alert bookkeeping failed", e2); }
+    return { ok: false, error: String(e && e.message || e), failCount, alerted };
+  }
+}
+
 // ---- Cloudflare Worker entry
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(syncAll(tursoDb(env.TURSO_URL, env.TURSO_TOKEN), env)
+    ctx.waitUntil(runSyncWithAlert(tursoDb(env.TURSO_URL, env.TURSO_TOKEN), env)
       .then(r => console.log("sync", JSON.stringify(r)))
       .catch(e => console.error("sync failed", e)));
   },

@@ -117,6 +117,7 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
         <div style="color:var(--muted);font-size:13px" id="supUser" dir="ltr"></div>
         <div style="height:14px"></div>
         <button class="btn-gold" id="adminBtn" style="display:none;margin-bottom:10px">👑 لوحة الأدمن</button>
+        <button class="btn-gold" id="updateBtn" style="margin-bottom:10px">🪪 تحديث بيانات الفني</button>
         <button class="btn-ghost" id="logoutBtn">تسجيل خروج</button>
       </div>
       <div class="card">
@@ -156,6 +157,38 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
       <div style="height:14px"></div>
       <button class="btn-gold" id="againBtn">🎁 هدية جديدة</button>
     </div>
+    <div class="card" id="updateCard" style="display:none">
+      <h2>🪪 تحديث بيانات الفني</h2>
+      <p style="color:var(--muted);font-size:13px;line-height:1.8">صور بطاقة الفني وهنقرأ الاسم والرقم القومي بس. الصورة ما بتتحفظش ولا بتتبعت، والاسم المسجل عندنا مش هيتغير.</p>
+      <label>كود الفني</label>
+      <input id="updCode" inputmode="numeric" placeholder="مثال: 1001">
+      <div id="updTechBox"></div>
+      <div class="err" id="updErr"></div>
+      <div id="updStep2" style="display:none">
+        <label>صورة البطاقة (الوجه)</label>
+        <input id="updFile" type="file" accept="image/*" capture="environment">
+        <p style="color:var(--muted);font-size:13px;line-height:1.8">إضاءة كويسة، من غير انعكاس، والبطاقة كلها باينة في الصورة.</p>
+        <div id="updOcrStatus" style="color:var(--gold2);font-size:14px;min-height:20px"></div>
+      </div>
+      <div id="updStep3" style="display:none">
+        <label>الاسم من البطاقة</label>
+        <input id="updName" placeholder="الاسم زي ما هو في البطاقة">
+        <label>الرقم القومي (14 رقم)</label>
+        <input id="updNid" inputmode="numeric" dir="ltr" style="text-align:left" maxlength="14" placeholder="14 رقم">
+        <div class="err" id="updValidErr"></div>
+        <div style="height:10px"></div>
+        <button class="btn-gold" id="updSaveBtn">✓ تأكيد وحفظ البيانات</button>
+        <div style="height:10px"></div>
+        <button class="btn-ghost" id="updRetakeBtn">إعادة تصوير البطاقة</button>
+      </div>
+      <div id="updDone" style="display:none;text-align:center">
+        <div class="big">✅</div>
+        <h2>تم تحديث البيانات ✓</h2>
+        <p id="updDoneText" style="color:var(--muted);line-height:1.9"></p>
+        <div style="height:10px"></div>
+        <button class="btn-gold" id="updAgainBtn">🪪 تحديث فني تاني</button>
+      </div>
+    </div>
     <div class="card" id="adminCard" style="display:none">
       <h2>👑 لوحة الأدمن</h2>
       <div id="adminStats"></div>
@@ -163,6 +196,8 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
       <div id="adminGovs"></div>
       <div style="height:10px"></div>
       <div id="adminUsers"></div>
+      <div style="height:10px"></div>
+      <div id="adminUpdates"></div>
       <div class="err" id="adminErr"></div>
     </div>
   </section>
@@ -354,9 +389,129 @@ async function loadAdmin(){
     $('adminStats').innerHTML='<div class="row"><span><b>المنطقة</b></span><b>اللي اختاروا</b></div>'+r.stats.map(s=>'<div class="row"><span>'+s.region+'</span><b>'+s.done+' من '+s.techs+' فني</b></div>').join('');
     $('adminGovs').innerHTML='<div class="row"><span><b>المحافظة</b></span><b>اتسجل / باقي / الكل</b></div>'+(r.govs||[]).map(g=>'<div class="row"><span>'+g.governorate+' <small style="color:var(--muted)">('+g.region+')</small></span><b>'+g.done+' / '+(g.techs-g.done)+' / '+g.techs+'</b></div>').join('');
     $('adminUsers').innerHTML='<div class="row"><span><b>المستخدمين المسجلين ('+r.users.length+')</b></span><b>عدد العمليات</b></div>'+r.users.map(u=>'<div class="row"><span>'+u.name+' <span dir="ltr" style="color:var(--muted)">@'+u.username+'</span><br><small style="color:var(--muted)">تاريخ التسجيل: <span dir="ltr">'+(u.created_at||'').slice(0,10)+'</span>'+(u.last_op?' • آخر عملية: <span dir="ltr">'+u.last_op.slice(0,16).replace('T',' ')+'</span>':' • لسه ما بعتش عمليات')+'</small></span><b>'+u.ops_count+'</b></div>').join('');
+    const u=await rpc('admin_updates',{p_token:session.token});
+    if(u.ok)$('adminUpdates').innerHTML='<div class="row"><span><b>تحديث البيانات</b></span><b>اتحدث / الكل</b></div>'+u.stats.map(s=>'<div class="row"><span>'+esc(s.region)+'</span><b>'+s.updated+' من '+s.techs+' فني</b></div>').join('')+(u.recent.length?'<div class="row"><span><b>آخر تحديثات</b></span><b></b></div>'+u.recent.slice(0,10).map(x=>'<div class="row"><span>كود '+esc(x.tech_code)+' — '+esc(x.id_name||'')+'<br><small style="color:var(--muted)">'+esc(x.updated_by||'')+' • <span dir="ltr">'+esc((x.created_at||'').slice(0,16))+'</span></small></span><b dir="ltr">****'+esc(x.national_id_last4||'')+'</b></div>').join(''):'');
   }catch(e){$('adminErr').textContent=e.message}
 }
 $('adminBtn').onclick=()=>{const c=$('adminCard');const show=c.style.display==='none';c.style.display=show?'block':'none';if(show)loadAdmin()};
+
+// ---- Technician data update: ID-card OCR fully on device (Tesseract.js).
+// The image is never uploaded or stored; only name + national ID text is sent.
+let updTech=null,updSeq=0;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function updReset(){
+  updTech=null;$('updCode').value='';$('updTechBox').innerHTML='';$('updErr').textContent='';
+  $('updStep2').style.display='none';$('updStep3').style.display='none';$('updDone').style.display='none';
+  $('updFile').value='';$('updName').value='';$('updNid').value='';$('updOcrStatus').textContent='';$('updValidErr').textContent='';
+}
+$('updateBtn').onclick=()=>{const c=$('updateCard');const show=c.style.display==='none';c.style.display=show?'block':'none';if(show){updReset();c.scrollIntoView({behavior:'smooth'})}};
+let updTimer=null;
+$('updCode').addEventListener('input',()=>{
+  clearTimeout(updTimer);const code=$('updCode').value.trim();const my=++updSeq;
+  updTech=null;$('updTechBox').innerHTML='';$('updErr').textContent='';
+  $('updStep2').style.display='none';$('updStep3').style.display='none';$('updDone').style.display='none';
+  if(!code)return;
+  updTimer=setTimeout(async()=>{
+    try{
+      const r=await rpc('lookup_tech_update',{p_token:session.token,p_code:code});
+      if(my!==updSeq)return;
+      if(!r.ok){$('updErr').textContent=r.error;return}
+      updTech=r.tech;
+      $('updTechBox').innerHTML='<div class="row"><span>الاسم المسجل</span><b>'+esc(updTech.name)+'</b></div>'+
+        '<div class="row"><span>المحافظة / المنطقة</span><b>'+esc(updTech.governorate)+' / '+esc(updTech.region||'')+'</b></div>'+
+        (updTech.updated?'<div class="row"><span>حالة التحديث</span><b>✅ اتحدث قبل كده ('+esc(updTech.national_id_masked)+')</b></div>':'<div class="row"><span>حالة التحديث</span><b>لسه ما اتحدثش</b></div>');
+      $('updStep2').style.display='block';
+    }catch(e){if(my===updSeq)$('updErr').textContent=e.message}
+  },450);
+});
+function loadTesseract(){
+  if(window.Tesseract)return Promise.resolve();
+  return new Promise((res,rej)=>{
+    const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    s.onload=res;s.onerror=()=>rej(new Error('مشكلة تحميل قارئ البطاقة، اتأكد من النت وحاول تاني'));
+    document.head.appendChild(s);
+  });
+}
+const normDigits=s=>String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+function extractNid(text){
+  const t=normDigits(text).replace(/[^0-9]/g,' ');
+  for(const m of t.matchAll(/\d[\d ]{12,}\d/g)){
+    const d=m[0].replace(/ /g,'');
+    if(d.length===14&&/^[23]/.test(d))return d;
+    const sub=d.match(/[23]\d{13}/);if(sub)return sub[0];
+  }
+  const all=t.replace(/ /g,'');const sub=all.match(/[23]\d{13}/);return sub?sub[0]:'';
+}
+function extractName(text){
+  const bad=['جمهورية','مصر','العربية','بطاقة','تحقيق','الشخصية','الرقم','القومي','الاسم','العنوان','تاريخ','الميلاد','النوع','الديانة','الحالة','الاجتماعية','المهنة','محافظة'];
+  let best='';
+  for(const line of String(text).split(/\n+/)){
+    const clean=line.replace(/[^\u0600-\u06FF ]/g,' ').replace(/\s+/g,' ').trim();
+    if(clean.split(' ').length<2)continue;
+    if(bad.some(w=>clean.includes(w)))continue;
+    if(clean.length>best.length)best=clean;
+  }
+  return best;
+}
+async function ocrImage(file){
+  const bmp=await createImageBitmap(file);
+  const scale=Math.min(1,1800/Math.max(bmp.width,bmp.height));
+  const cv=document.createElement('canvas');
+  cv.width=Math.round(bmp.width*scale);cv.height=Math.round(bmp.height*scale);
+  const ctx=cv.getContext('2d');ctx.drawImage(bmp,0,0,cv.width,cv.height);bmp.close&&bmp.close();
+  await loadTesseract();
+  $('updOcrStatus').innerHTML='<span class="spin"></span> بيقرأ الاسم…';
+  const wAra=await Tesseract.createWorker('ara');
+  const ara=await wAra.recognize(cv);await wAra.terminate();
+  $('updOcrStatus').innerHTML='<span class="spin"></span> بيقرأ الرقم القومي…';
+  const wEng=await Tesseract.createWorker('eng');
+  await wEng.setParameters({tessedit_char_whitelist:'0123456789'});
+  const eng=await wEng.recognize(cv);await wEng.terminate();
+  cv.width=0;cv.height=0; // drop the image from memory
+  return {name:extractName(ara.data.text),nid:extractNid(eng.data.text)||extractNid(ara.data.text)};
+}
+$('updFile').addEventListener('change',async()=>{
+  const file=$('updFile').files[0];if(!file||!updTech)return;
+  $('updErr').textContent='';$('updStep3').style.display='none';
+  try{
+    const {name,nid}=await ocrImage(file);
+    $('updFile').value='';
+    $('updOcrStatus').textContent='راجع الاسم والرقم قبل التأكيد، وصلح أي حرف اتقرأ غلط.';
+    $('updName').value=name;$('updNid').value=nid;
+    $('updStep3').style.display='block';updValidate();
+    $('updStep3').scrollIntoView({behavior:'smooth'});
+  }catch(e){$('updOcrStatus').textContent='';$('updErr').textContent=e.message}
+});
+function updValidate(){
+  const nid=normDigits($('updNid').value).replace(/\D/g,'');
+  const name=$('updName').value.trim();
+  let msg='';
+  if(!/^[\u0600-\u06FF ]+$/.test(name)||name.split(/\s+/).length<2)msg='راجع الاسم من البطاقة';
+  else if(!/^[23]\d{13}$/.test(nid))msg='الرقم القومي لازم 14 رقم ويبدأ بـ 2 أو 3';
+  $('updValidErr').textContent=msg;$('updSaveBtn').disabled=!!msg;
+  return !msg;
+}
+$('updName').addEventListener('input',updValidate);
+$('updNid').addEventListener('input',updValidate);
+$('updRetakeBtn').onclick=()=>{$('updStep3').style.display='none';$('updFile').value='';$('updOcrStatus').textContent='';$('updFile').click()};
+$('updAgainBtn').onclick=()=>{updReset();$('updCode').focus()};
+$('updSaveBtn').onclick=async()=>{
+  if(!updTech||!updValidate())return;
+  $('updSaveBtn').disabled=true;$('updSaveBtn').innerHTML='<span class="spin"></span> بيحفظ…';$('updErr').textContent='';
+  try{
+    const r=await rpc('save_tech_update',{p_token:session.token,p_tech_code:updTech.code,
+      p_national_id:normDigits($('updNid').value).replace(/\D/g,''),
+      p_id_name:$('updName').value.trim().replace(/\s+/g,' ')});
+    if(!r.ok){$('updErr').textContent=r.error}
+    else{
+      $('updStep2').style.display='none';$('updStep3').style.display='none';
+      $('updDoneText').innerHTML='كود الفني: <b>'+esc(r.tech_code)+'</b><br>الرقم القومي: <b dir="ltr">'+esc(r.national_id_masked)+'</b><br>اللي حدّث: <b>'+esc(r.updated_by)+'</b>';
+      $('updDone').style.display='block';$('updDone').scrollIntoView({behavior:'smooth'});
+    }
+  }catch(e){$('updErr').textContent=e.message}
+  $('updSaveBtn').textContent='✓ تأكيد وحفظ البيانات';updValidate();
+};
 refresh();
 </script>
 </body>
