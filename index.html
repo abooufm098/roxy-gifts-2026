@@ -454,21 +454,33 @@ function extractName(text){
   }
   return best;
 }
+function cropCanvas(src,x0,y0,x1,y1,scaleUp){
+  const w=Math.round(src.width*(x1-x0)),h=Math.round(src.height*(y1-y0));
+  const cv=document.createElement('canvas');cv.width=w*scaleUp;cv.height=h*scaleUp;
+  const ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=true;
+  ctx.drawImage(src,src.width*x0,src.height*y0,w,h,0,0,cv.width,cv.height);
+  const img=ctx.getImageData(0,0,cv.width,cv.height),d=img.data;
+  for(let i=0;i<d.length;i+=4){const g=(d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114);const v=g>150?255:0;d[i]=d[i+1]=d[i+2]=v;}
+  ctx.putImageData(img,0,0);return cv;
+}
 async function ocrImage(file){
   const bmp=await createImageBitmap(file);
-  const scale=Math.min(1,1800/Math.max(bmp.width,bmp.height));
+  const scale=Math.min(1,2200/Math.max(bmp.width,bmp.height));
   const cv=document.createElement('canvas');
   cv.width=Math.round(bmp.width*scale);cv.height=Math.round(bmp.height*scale);
   const ctx=cv.getContext('2d');ctx.drawImage(bmp,0,0,cv.width,cv.height);bmp.close&&bmp.close();
   await loadTesseract();
   $('updOcrStatus').innerHTML='<span class="spin"></span> بيقرأ الاسم…';
+  const nameCv=cropCanvas(cv,0.30,0.15,0.99,0.50,2);
   const wAra=await Tesseract.createWorker('ara');
-  const ara=await wAra.recognize(cv);await wAra.terminate();
+  await wAra.setParameters({tessedit_pageseg_mode:'6'});
+  const ara=await wAra.recognize(nameCv);await wAra.terminate();
   $('updOcrStatus').innerHTML='<span class="spin"></span> بيقرأ الرقم القومي…';
+  const nidCv=cropCanvas(cv,0.05,0.68,0.99,0.99,2);
   const wEng=await Tesseract.createWorker('eng');
-  await wEng.setParameters({tessedit_char_whitelist:'0123456789'});
-  const eng=await wEng.recognize(cv);await wEng.terminate();
-  cv.width=0;cv.height=0; // drop the image from memory
+  await wEng.setParameters({tessedit_char_whitelist:'0123456789',tessedit_pageseg_mode:'6'});
+  const eng=await wEng.recognize(nidCv);await wEng.terminate();
+  cv.width=0;cv.height=0;nameCv.width=0;nidCv.width=0;
   return {name:extractName(ara.data.text),nid:extractNid(eng.data.text)||extractNid(ara.data.text)};
 }
 $('updFile').addEventListener('change',async()=>{
