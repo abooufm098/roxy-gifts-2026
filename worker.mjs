@@ -339,6 +339,32 @@ export async function handle(action, args = {}, db, env = {}) {
         national_id_masked: maskNid(t.national_id), updated: !!t.national_id,
         id_updated_by: t.id_updated_by || null, id_updated_at: t.id_updated_at || null } };
     }
+    case "ocr_card": {
+      if (!(await sessionSupervisor(db, args.p_token))) return SESSION_ERR;
+      if (!env.GEMINI_API_KEY) return { ok:false, error:"قراءة البطاقة لسه ما اتفعلتش" };
+      const img=String(args.p_image||"");
+      if(img.length<1000||img.length>4000000) return { ok:false, error:"الصورة مش واضحة، صوّر تاني" };
+      const models=["gemini-3.5-flash-lite","gemini-3.8-flash"];
+      for(const model of models){
+        try{
+          const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{
+            method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":env.GEMINI_API_KEY},
+            body:JSON.stringify({contents:[{parts:[
+              {text:"دي صورة وجه بطاقة رقم قومي مصرية. اقرأ الاسم الكامل والرقم القومي 14 رقم. رد JSON بس: {\"name\":\"الاسم\",\"nid\":\"14 رقم\"}. لو مش واضحة رد {\"name\":\"\",\"nid\":\"\"}"},
+              {inline_data:{mime_type:"image/jpeg",data:img}}]}],
+              generationConfig:{temperature:0,responseMimeType:"application/json"}})});
+          if(r.status===429) continue;
+          if(!r.ok) continue;
+          const j=await r.json();
+          const txt=j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||"";
+          const out=JSON.parse(txt);
+          const nid=String(out.nid||"").replace(/\D/g,"");
+          const name=String(out.name||"").trim();
+          if(name&&validNationalId(nid)) return {ok:true,name,nid,model};
+        }catch(e){}
+      }
+      return { ok:false, error:"ما قدرتش أقرأ البطاقة، صوّرها أوضح أو جرّب بكرة" };
+    }
     case "save_tech_update": {
       const sup = await sessionSupervisor(db, args.p_token);
       if (!sup) return SESSION_ERR;
