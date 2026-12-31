@@ -480,9 +480,11 @@ function opRow(o) {
   const [date, time] = stamp.includes(" ") ? stamp.split(" ") : [stamp, ""];
   return [o.tech_code || "", o.tech_name || "", o.centre || "", o.governorate || "",
     o.choice_type === "coupons" ? "" : (o.gift_code || ""),
-    o.coupons_count ? o.coupons_count : "", o.supervisor || "", o.op_number, date, time];
+    o.coupons_count ? o.coupons_count : "", o.supervisor || "", o.op_number, date, time,
+    o.id_name || "", o.national_id ? String(o.national_id) : ""]; // cols 11-12: الاسم المحدث، الرقم القومي
 }
 export async function syncAll(db, env, fetchFn = fetch, opts = {}) {
+  await ensureTechIdCols(db); // id_name/national_id cols for ops sheet sync
   await db.execute(`create table if not exists sync_state(key text primary key, last_id integer not null default 0)`);
   await db.execute(`create table if not exists entries(id integer primary key autoincrement, entry_number text, data text not null, created_at text default (datetime('now')))`);
   const results = {};
@@ -493,7 +495,8 @@ export async function syncAll(db, env, fetchFn = fetch, opts = {}) {
     { key: "operations", sheetId: env.SYNC_OPS_SHEET,
       sql: `select o.id, o.op_number, o.supervisor_name as supervisor, o.tech_code,
               coalesce(t.name,'') as tech_name, o.governorate, coalesce(t.centre,'') as centre,
-              coalesce(t.region,'قبلي') as region, o.gift_code, o.choice_type, o.coupons_count, o.created_at
+              coalesce(t.region,'قبلي') as region, o.gift_code, o.choice_type, o.coupons_count, o.created_at,
+              coalesce(t.id_name,'') as id_name, coalesce(t.national_id,'') as national_id
             from operations o left join technicians t on t.code = o.tech_code
             where o.id > ? order by o.id limit 500`,
       batches: (rows) => ["قبلي", "بحري"].map(tab => ({ tab, idCol: 8,
