@@ -172,11 +172,14 @@ export async function handle(action, args = {}, db, env = {}) {
     }
     case "lookup_tech": {
       if (!(await sessionSupervisor(db, args.p_token))) return SESSION_ERR;
+      await ensureTechIdCols(db);
       const { rows } = await db.execute(
-        "select code, name, mobile, governorate, centre, balance, gift_shares, gift_coupons, region from technicians where code = ?",
+        "select code, name, mobile, governorate, centre, balance, gift_shares, gift_coupons, region, national_id, id_name from technicians where code = ?",
         [String(args.p_code || "").trim()]);
-      const tech = rows[0];
-      if (!tech) return { ok: false, error: "كود الفني مش موجود" };
+      const row = rows[0];
+      if (!row) return { ok: false, error: "كود الفني مش موجود" };
+      const { national_id, ...rest } = row;
+      const tech = { ...rest, national_id_masked: maskNid(national_id), updated: !!national_id };
       const op = (await db.execute(
         "select gift_code, choice_type, coupons_count, op_number from operations where tech_code = ?", [tech.code])).rows[0];
       return { ok: true, tech, locked: !!op, lock: op || null };

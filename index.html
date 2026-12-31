@@ -49,6 +49,13 @@ button:active{transform:scale(.98)}
 .choice button.sel{border-color:#D8B779;color:#171207;background:linear-gradient(180deg,#F6E7C2,#E8CF9C 35%,#D8B779 70%,#A98850);box-shadow:0 10px 28px rgba(216,183,121,.4),inset 0 1px 0 #fff}
 .choice-info{border:1px solid rgba(216,183,121,.5);border-radius:14px;padding:12px;text-align:center;color:var(--gold2);font-weight:700;margin-bottom:6px;background:rgba(216,183,121,.08)}
 .locked{border:1px solid var(--err);color:var(--err);border-radius:14px;padding:12px;margin-top:12px;text-align:center;font-weight:700;background:rgba(217,107,112,.08)}
+.tech-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}
+.tech-head span{color:var(--muted);font-size:13px;font-weight:700}
+#updOpenBtn{width:auto;min-height:44px;padding:10px 16px;font-size:14px;flex:none}
+.upd-panel{margin-top:14px;border:1px solid rgba(216,183,121,.55);border-radius:16px;padding:16px;background:rgba(216,183,121,.06)}
+.upd-panel h3{color:var(--gold2);font-size:16px;margin-bottom:8px}
+.star-row{margin-top:12px;border:1px dashed rgba(216,183,121,.6);border-radius:14px;padding:12px;font-size:14px;line-height:1.9;color:var(--gold2);background:rgba(216,183,121,.07)}
+.star-row .muted{color:var(--muted)}
 .summary{margin-top:14px}
 .summary .row,#adminCard .row,#updTechBox .row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 0;border-bottom:1px solid #34383e;font-size:15px}
 #adminCard .row b,#updTechBox .row b{color:var(--gold2);white-space:nowrap}
@@ -117,7 +124,6 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
         <div style="color:var(--muted);font-size:13px" id="supUser" dir="ltr"></div>
         <div style="height:14px"></div>
         <button class="btn-gold" id="adminBtn" style="display:none;margin-bottom:10px">👑 لوحة الأدمن</button>
-        <button class="btn-gold" id="updateBtn" style="margin-bottom:10px">🪪 تحديث بيانات الفني</button>
         <button class="btn-ghost" id="logoutBtn">تسجيل خروج</button>
       </div>
       <div class="card">
@@ -126,6 +132,36 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
         <input id="techCode" inputmode="numeric" placeholder="مثال: 1001">
         <div id="techBox"></div>
         <div class="err" id="techErr"></div>
+    <div class="upd-panel" id="updateCard" style="display:none">
+      <h3>🪪 تحديث البيانات</h3>
+      <p style="color:var(--muted);font-size:13px;line-height:1.8">صور بطاقة الفني وهنقرأ الاسم والرقم القومي بس. الصورة بتتبعت للقراءة بس وما بتتحفظش، والاسم المسجل عندنا مش هيتغير.</p>
+      <div id="updTechBox"></div>
+      <div class="err" id="updErr"></div>
+      <div id="updStep2" style="display:none">
+        <label>صورة البطاقة (الوجه)</label>
+        <input id="updFile" type="file" accept="image/*" capture="environment">
+        <p style="color:var(--muted);font-size:13px;line-height:1.8">إضاءة كويسة، من غير انعكاس، والبطاقة كلها باينة في الصورة.</p>
+        <div id="updOcrStatus" style="color:var(--gold2);font-size:14px;min-height:20px"></div>
+      </div>
+      <div id="updStep3" style="display:none">
+        <label>⭐ الاسم المحدّث من البطاقة</label>
+        <input id="updName" placeholder="الاسم زي ما هو في البطاقة">
+        <label>الرقم القومي (14 رقم)</label>
+        <input id="updNid" inputmode="numeric" dir="ltr" style="text-align:left" maxlength="14" placeholder="14 رقم">
+        <div class="err" id="updValidErr"></div>
+        <div style="height:10px"></div>
+        <button class="btn-gold" id="updSaveBtn">✓ تأكيد وحفظ البيانات</button>
+        <div style="height:10px"></div>
+        <button class="btn-ghost" id="updRetakeBtn">إعادة تصوير البطاقة</button>
+      </div>
+      <div id="updDone" style="display:none;text-align:center">
+        <div class="big">✅</div>
+        <h2>تم تحديث البيانات ✓</h2>
+        <p id="updDoneText" style="color:var(--muted);line-height:1.9"></p>
+        <div style="height:10px"></div>
+        <button class="btn-gold" id="updAgainBtn">تمام، إغلاق</button>
+      </div>
+    </div>
       </div>
       <div class="card">
         <h2>🎁 اختيار الهدية</h2>
@@ -156,38 +192,6 @@ dialog h3{margin-bottom:12px;color:var(--gold2)}
       <p>رقم العملية: <b id="opNum" style="color:var(--gold2)"></b></p>
       <div style="height:14px"></div>
       <button class="btn-gold" id="againBtn">🎁 هدية جديدة</button>
-    </div>
-    <div class="card" id="updateCard" style="display:none">
-      <h2>🪪 تحديث بيانات الفني</h2>
-      <p style="color:var(--muted);font-size:13px;line-height:1.8">صور بطاقة الفني وهنقرأ الاسم والرقم القومي بس. الصورة بتتبعت للقراءة بس وما بتتحفظش، والاسم المسجل عندنا مش هيتغير.</p>
-      <label>كود الفني</label>
-      <input id="updCode" inputmode="numeric" placeholder="مثال: 1001">
-      <div id="updTechBox"></div>
-      <div class="err" id="updErr"></div>
-      <div id="updStep2" style="display:none">
-        <label>صورة البطاقة (الوجه)</label>
-        <input id="updFile" type="file" accept="image/*" capture="environment">
-        <p style="color:var(--muted);font-size:13px;line-height:1.8">إضاءة كويسة، من غير انعكاس، والبطاقة كلها باينة في الصورة.</p>
-        <div id="updOcrStatus" style="color:var(--gold2);font-size:14px;min-height:20px"></div>
-      </div>
-      <div id="updStep3" style="display:none">
-        <label>الاسم من البطاقة</label>
-        <input id="updName" placeholder="الاسم زي ما هو في البطاقة">
-        <label>الرقم القومي (14 رقم)</label>
-        <input id="updNid" inputmode="numeric" dir="ltr" style="text-align:left" maxlength="14" placeholder="14 رقم">
-        <div class="err" id="updValidErr"></div>
-        <div style="height:10px"></div>
-        <button class="btn-gold" id="updSaveBtn">✓ تأكيد وحفظ البيانات</button>
-        <div style="height:10px"></div>
-        <button class="btn-ghost" id="updRetakeBtn">إعادة تصوير البطاقة</button>
-      </div>
-      <div id="updDone" style="display:none;text-align:center">
-        <div class="big">✅</div>
-        <h2>تم تحديث البيانات ✓</h2>
-        <p id="updDoneText" style="color:var(--muted);line-height:1.9"></p>
-        <div style="height:10px"></div>
-        <button class="btn-gold" id="updAgainBtn">🪪 تحديث فني تاني</button>
-      </div>
     </div>
     <div class="card" id="adminCard" style="display:none">
       <h2>👑 لوحة الأدمن</h2>
@@ -314,7 +318,7 @@ function refresh(){
 }
 let tTimer,tSeq=0;
 $('techCode').addEventListener('input',()=>{
-  clearTimeout(tTimer);const myT=++tSeq;tech=null;techLocked=false;choice=null;$('choiceBox').innerHTML='';$('techBox').innerHTML='';$('techErr').textContent='';refresh();
+  clearTimeout(tTimer);const myT=++tSeq;tech=null;techLocked=false;choice=null;$('choiceBox').innerHTML='';$('techBox').innerHTML='';$('techErr').textContent='';$('updateCard').style.display='none';updTech=null;refresh();
   const code=$('techCode').value.trim();if(!code)return;
   tTimer=setTimeout(async()=>{
     try{
@@ -323,8 +327,11 @@ $('techCode').addEventListener('input',()=>{
       if(!r.ok){$('techErr').textContent=r.error;return}
       tech=r.tech;techLocked=r.locked;
       $('techBox').innerHTML=
-        '<div class="kv"><div><b>اسم الفني</b>'+tech.name+'</div><div><b>رقم الموبايل</b><span dir="ltr">'+tech.mobile+'</span></div>'+
-        '<div><b>المحافظة</b>'+tech.governorate+'</div><div><b>المركز</b>'+tech.centre+'</div></div>'+
+        '<div class="tech-head"><span>بيانات الفني — غير قابلة للتعديل</span><button type="button" class="btn-gold" id="updOpenBtn">🪪 تحديث البيانات</button></div>'+
+        '<div class="kv"><div><b>اسم الفني</b>'+esc(tech.name)+'</div><div><b>رقم الموبايل</b><span dir="ltr">'+esc(tech.mobile)+'</span></div>'+
+        '<div><b>المحافظة</b>'+esc(tech.governorate)+'</div><div><b>المنطقة</b>'+esc(tech.region||'')+'</div>'+
+        '<div><b>المركز</b>'+esc(tech.centre)+'</div></div>'+
+        '<div class="star-row" id="updStarRow">'+starRowHtml()+'</div>'+
         '<div class="balance"><span>'+(tech.region==='بحري'?'إجمالي عدد الكوبونات':'إجمالي الرصيد')+'</span><div class="num">'+fmt(tech.balance)+'</div></div>'+
         '<div class="balance-sub">'+
         '<div class="cell"><span>'+(tech.region==='بحري'?'إجمالي كوبونات الهدايا':'إجمالي أسهم الهدايا')+'</span><div class="num">'+fmt(tech.gift_shares||0)+'</div></div>'+
@@ -333,6 +340,7 @@ $('techCode').addEventListener('input',()=>{
           (r.lock.choice_type==='coupons'?'كوبونات كاملة: '+fmt(r.lock.coupons_count):
            r.lock.choice_type==='half'?'هدية '+r.lock.gift_code+' + كوبونات: '+fmt(r.lock.coupons_count):
            'كود الهدية: '+r.lock.gift_code)+' — عملية '+r.lock.op_number+'</div>':'');
+      $('updOpenBtn').onclick=openUpdate;
       renderChoice();refresh();
     }catch(e){if(myT===tSeq)$('techErr').textContent=e.message}
   },450);
@@ -359,7 +367,7 @@ function resetEntry(){
   tech=null;gift=null;techLocked=false;choice=null;$('choiceBox').innerHTML='';
   $('techCode').value='';$('giftCode').value='';
   $('techBox').innerHTML='';$('giftBox').innerHTML='';
-  $('techErr').textContent='';$('giftErr').textContent='';$('sendErr').textContent='';
+  $('techErr').textContent='';$('giftErr').textContent='';$('sendErr').textContent='';$('updateCard').style.display='none';updTech=null;
   $('success').style.display='none';$('summaryCard').style.display='block';
   refresh();window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -395,35 +403,39 @@ async function loadAdmin(){
 }
 $('adminBtn').onclick=()=>{const c=$('adminCard');const show=c.style.display==='none';c.style.display=show?'block':'none';if(show)loadAdmin()};
 
-// ---- Technician data update: ID-card OCR fully on device (Tesseract.js).
-// The image is never uploaded or stored; only name + national ID text is sent.
+// ---- Technician data update: integrated above gift choice.
+// Photo is sent to Gemini for reading only (ocr_card), never stored by us;
+// registered technician name is never overwritten, updated name shown with ⭐.
 let updTech=null,updSeq=0;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function starRowHtml(){
+  if(tech&&tech.id_name)return '⭐ <b>الاسم المحدّث:</b> '+esc(tech.id_name)+'<br>الرقم القومي: <span dir="ltr">'+esc(tech.national_id_masked||'')+'</span>';
+  return '<span class="muted">⭐ الاسم المحدّث: لسه ما اتحدثش — دوس «تحديث البيانات» وصوّر البطاقة</span>';
+}
 function updReset(){
-  updTech=null;$('updCode').value='';$('updTechBox').innerHTML='';$('updErr').textContent='';
+  $('updTechBox').innerHTML='';$('updErr').textContent='';
   $('updStep2').style.display='none';$('updStep3').style.display='none';$('updDone').style.display='none';
   $('updFile').value='';$('updName').value='';$('updNid').value='';$('updOcrStatus').textContent='';$('updValidErr').textContent='';
 }
-$('updateBtn').onclick=()=>{const c=$('updateCard');const show=c.style.display==='none';c.style.display=show?'block':'none';if(show){updReset();c.scrollIntoView({behavior:'smooth'})}};
-let updTimer=null;
-$('updCode').addEventListener('input',()=>{
-  clearTimeout(updTimer);const code=$('updCode').value.trim();const my=++updSeq;
-  updTech=null;$('updTechBox').innerHTML='';$('updErr').textContent='';
-  $('updStep2').style.display='none';$('updStep3').style.display='none';$('updDone').style.display='none';
-  if(!code)return;
-  updTimer=setTimeout(async()=>{
-    try{
-      const r=await rpc('lookup_tech_update',{p_token:session.token,p_code:code});
-      if(my!==updSeq)return;
-      if(!r.ok){$('updErr').textContent=r.error;return}
-      updTech=r.tech;
-      $('updTechBox').innerHTML='<div class="row"><span>الاسم المسجل</span><b>'+esc(updTech.name)+'</b></div>'+
-        '<div class="row"><span>المحافظة / المنطقة</span><b>'+esc(updTech.governorate)+' / '+esc(updTech.region||'')+'</b></div>'+
-        (updTech.updated?'<div class="row"><span>حالة التحديث</span><b>✅ اتحدث قبل كده ('+esc(updTech.national_id_masked)+')</b></div>':'<div class="row"><span>حالة التحديث</span><b>لسه ما اتحدثش</b></div>');
-      $('updStep2').style.display='block';
-    }catch(e){if(my===updSeq)$('updErr').textContent=e.message}
-  },450);
-});
+async function openUpdate(){
+  if(!tech)return;
+  const c=$('updateCard');
+  if(c.style.display!=='none'){c.style.display='none';return}
+  updReset();c.style.display='block';
+  updTech={code:tech.code,name:tech.name,governorate:tech.governorate,region:tech.region,
+    id_name:tech.id_name||null,national_id_masked:tech.national_id_masked||null,updated:!!tech.updated};
+  const render=()=>{
+    $('updTechBox').innerHTML='<div class="row"><span>الاسم المسجل</span><b>'+esc(updTech.name)+'</b></div>'+
+      '<div class="row"><span>المحافظة / المنطقة</span><b>'+esc(updTech.governorate)+' / '+esc(updTech.region||'')+'</b></div>'+
+      (updTech.updated?'<div class="row"><span>⭐ الاسم المحدّث</span><b>'+esc(updTech.id_name||'')+' ('+esc(updTech.national_id_masked||'')+')</b></div>':'<div class="row"><span>حالة التحديث</span><b>لسه ما اتحدثش</b></div>');
+    $('updStep2').style.display='block';
+  };
+  render();c.scrollIntoView({behavior:'smooth'});
+  try{
+    const r=await rpc('lookup_tech_update',{p_token:session.token,p_code:tech.code});
+    if(r.ok&&updTech&&updTech.code===tech.code){updTech=r.tech;render()}
+  }catch(e){}
+}
 function loadTesseract(){
   if(window.Tesseract)return Promise.resolve();
   return new Promise((res,rej)=>{
@@ -490,7 +502,7 @@ function updValidate(){
 $('updName').addEventListener('input',updValidate);
 $('updNid').addEventListener('input',updValidate);
 $('updRetakeBtn').onclick=()=>{$('updStep3').style.display='none';$('updFile').value='';$('updOcrStatus').textContent='';$('updFile').click()};
-$('updAgainBtn').onclick=()=>{updReset();$('updCode').focus()};
+$('updAgainBtn').onclick=()=>{$('updateCard').style.display='none'};
 $('updSaveBtn').onclick=async()=>{
   if(!updTech||!updValidate())return;
   $('updSaveBtn').disabled=true;$('updSaveBtn').innerHTML='<span class="spin"></span> بيحفظ…';$('updErr').textContent='';
@@ -501,7 +513,8 @@ $('updSaveBtn').onclick=async()=>{
     if(!r.ok){$('updErr').textContent=r.error}
     else{
       $('updStep2').style.display='none';$('updStep3').style.display='none';
-      $('updDoneText').innerHTML='كود الفني: <b>'+esc(r.tech_code)+'</b><br>الرقم القومي: <b dir="ltr">'+esc(r.national_id_masked)+'</b><br>اللي حدّث: <b>'+esc(r.updated_by)+'</b>';
+      if(tech&&tech.code===r.tech_code){tech.id_name=$('updName').value.trim().replace(/\s+/g,' ');tech.national_id_masked=r.national_id_masked;tech.updated=true;const sr=$('updStarRow');if(sr)sr.innerHTML=starRowHtml()}
+      $('updDoneText').innerHTML='كود الفني: <b>'+esc(r.tech_code)+'</b><br>⭐ الاسم المحدّث: <b>'+esc($('updName').value.trim())+'</b><br>الرقم القومي: <b dir="ltr">'+esc(r.national_id_masked)+'</b><br>اللي حدّث: <b>'+esc(r.updated_by)+'</b>';
       $('updDone').style.display='block';$('updDone').scrollIntoView({behavior:'smooth'});
     }
   }catch(e){$('updErr').textContent=e.message}
